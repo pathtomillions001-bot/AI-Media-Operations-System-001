@@ -81,6 +81,34 @@ services:
       TIKTOK_CLIENT_KEY: ${TIKTOK_CLIENT_KEY:-}
       TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-}
+      VISUAL_STORAGE_ROOT: /data/visual-assets
+      VISUAL_S3_ENDPOINT_URL: ${VISUAL_S3_ENDPOINT_URL:-}
+      VISUAL_S3_BUCKET: ${VISUAL_S3_BUCKET:-}
+      VISUAL_S3_REGION: ${VISUAL_S3_REGION:-us-east-1}
+      VISUAL_S3_ACCESS_KEY_ID: ${VISUAL_S3_ACCESS_KEY_ID:-}
+      VISUAL_S3_SECRET_ACCESS_KEY: ${VISUAL_S3_SECRET_ACCESS_KEY:-}
+      VISUAL_OPENAI_ENABLED: ${VISUAL_OPENAI_ENABLED:-false}
+      VISUAL_OPENAI_API_KEY: ${VISUAL_OPENAI_API_KEY:-}
+      VISUAL_OPENAI_IMAGE_MODEL: ${VISUAL_OPENAI_IMAGE_MODEL:-}
+      VISUAL_IMAGE_REQUEST_TIMEOUT_SECONDS: ${VISUAL_IMAGE_REQUEST_TIMEOUT_SECONDS:-120}
+      VISUAL_IMAGE_MAX_GENERATION_BYTES: ${VISUAL_IMAGE_MAX_GENERATION_BYTES:-20000000}
+      VISUAL_WORKER_ENABLED: ${VISUAL_WORKER_ENABLED:-true}
+      VISUAL_WORKER_POLL_SECONDS: ${VISUAL_WORKER_POLL_SECONDS:-3}
+      VISUAL_WORKER_LEASE_SECONDS: ${VISUAL_WORKER_LEASE_SECONDS:-300}
+      VISUAL_WORKER_MAX_ATTEMPTS: ${VISUAL_WORKER_MAX_ATTEMPTS:-2}
+      VISUAL_WORKER_CONCURRENCY: ${VISUAL_WORKER_CONCURRENCY:-1}
+      VISUAL_MAX_RENDER_SECONDS: ${VISUAL_MAX_RENDER_SECONDS:-900}
+      VISUAL_MAX_RESOLUTION_WIDTH: ${VISUAL_MAX_RESOLUTION_WIDTH:-3840}
+      VISUAL_MAX_RESOLUTION_HEIGHT: ${VISUAL_MAX_RESOLUTION_HEIGHT:-2160}
+      VISUAL_DEFAULT_WIDTH: ${VISUAL_DEFAULT_WIDTH:-1920}
+      VISUAL_DEFAULT_HEIGHT: ${VISUAL_DEFAULT_HEIGHT:-1080}
+      VISUAL_DEFAULT_FRAME_RATE: ${VISUAL_DEFAULT_FRAME_RATE:-24}
+      VISUAL_MAX_FRAME_COUNT: ${VISUAL_MAX_FRAME_COUNT:-1800}
+      VISUAL_MAX_UPLOAD_BYTES: ${VISUAL_MAX_UPLOAD_BYTES:-25000000}
+      VISUAL_BLENDER_EXECUTABLE: ${VISUAL_BLENDER_EXECUTABLE:-blender}
+      VISUAL_MANIM_EXECUTABLE: ${VISUAL_MANIM_EXECUTABLE:-manim}
+      VISUAL_FFMPEG_EXECUTABLE: ${VISUAL_FFMPEG_EXECUTABLE:-ffmpeg}
+      VISUAL_SMITHSONIAN_ENABLED: ${VISUAL_SMITHSONIAN_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,6 +121,8 @@ services:
     environment: *backend_environment
     ports:
       - "${API_PORT:-8000}:8000"
+    volumes:
+      - visual_assets:/data/visual-assets
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -123,6 +153,21 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  visual-render-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["python", "-m", "app.visual.worker"]
+    environment: *backend_environment
+    volumes:
+      - visual_assets:/data/visual-assets
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 2g
+    cpus: 1.0
     restart: unless-stopped
 
   web:
@@ -156,3 +201,4 @@ services:
 
 volumes:
   postgres_data:
+  visual_assets:

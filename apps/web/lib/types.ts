@@ -1024,3 +1024,187 @@ export interface UsageSummary {
   >;
   cost_status: string;
 }
+
+export interface VisualProject {
+  id: string;
+  script_project_id: string;
+  script_version_id: string;
+  title: string;
+  status: string;
+  active_style_version_id: string | null;
+  scene_count: number;
+  asset_count: number;
+  approved_asset_count: number;
+  queued_render_count: number;
+  failed_render_count: number;
+  awaiting_review_count: number;
+  config: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VisualProjectList {
+  items: VisualProject[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface VisualStyleVersion {
+  id: string;
+  visual_project_id: string;
+  version_number: number;
+  status: string;
+  style_bible: Record<string, unknown>;
+  revision_note: string;
+  prompt_hash: string;
+  created_at: string;
+  approved_at: string | null;
+}
+
+export interface VisualStyleResponse {
+  visual_project_id: string;
+  active_style_version_id: string | null;
+  versions: VisualStyleVersion[];
+}
+
+export interface VisualAsset {
+  id: string;
+  visual_project_id: string;
+  script_scene_id: string | null;
+  style_version_id: string | null;
+  asset_key: string;
+  title: string;
+  asset_type: string;
+  production_method: string;
+  source_type: string;
+  status: string;
+  rights_status: string;
+  qa_status: string;
+  approval_status: string;
+  storage_key: string | null;
+  content_type: string | null;
+  file_sha256: string | null;
+  file_size_bytes: number | null;
+  width: number | null;
+  height: number | null;
+  duration_seconds: number | null;
+  frame_rate: number | null;
+  aspect_ratio: string | null;
+  source_url: string | null;
+  provider: string | null;
+  model: string | null;
+  claim_ids: string[];
+  asset_metadata: Record<string, unknown>;
+  version_number: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VisualAssetList {
+  items: VisualAsset[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface VisualSceneSourceReference {
+  source_reference: string;
+  source_id: string;
+  citation_id: string;
+  claim_id: string;
+  title: string;
+  publisher: string;
+  url: string | null;
+  event_date: string | null;
+  reference: string;
+  locator: string;
+  quote: string;
+  relationship: string;
+  confidence: string;
+}
+
+export interface VisualScene extends ScriptScene {
+  recommended_plan: Record<string, unknown>;
+  source_references: VisualSceneSourceReference[];
+  assets: VisualAsset[];
+}
+
+export interface VisualSceneList {
+  items: VisualScene[];
+  count: number;
+}
+
+export interface VisualProjectQuality {
+  visual_project_id: string;
+  status: string;
+  continuity: {
+    status: string;
+    critical_finding_count: number;
+    findings: Array<Record<string, unknown>>;
+    approved_asset_count: number;
+    agent_version: string;
+    reviewer_type: string;
+    limitations: string[];
+  };
+  items: Array<Record<string, unknown>>;
+}
+
+export interface VisualRenderJob {
+  id: string;
+  visual_project_id: string;
+  asset_id: string | null;
+  job_type: string;
+  renderer: string;
+  status: string;
+  priority: number;
+  progress: number;
+  attempt_count: number;
+  max_attempts: number;
+  error_category: string | null;
+  error_message: string | null;
+  estimated_cost_usd: number | null;
+  actual_cost_usd: number | null;
+  output_location: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface VisualRenderJobList {
+  items: VisualRenderJob[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface VisualProvider {
+  provider: string;
+  configured: boolean;
+  status: string;
+  model: string | null;
+  capabilities: Record<string, unknown>;
+}
+
+export interface VisualProvidersResponse {
+  items: VisualProvider[];
+  workers: Array<Record<string, unknown>>;
+}
+
+export interface VisualImageGenerationInput {
+  visual_project_id: string;
+  scene_id: string;
+  user_direction: string;
+  size: "1024x1024" | "1536x1024" | "1024x1536";
+  quality: "low" | "medium" | "high";
+  output_format: "png" | "jpeg" | "webp";
+  confirm_cost: boolean;
+}
+
+export interface VisualRightsReviewInput {
+  rights_status: string;
+  license_name?: string | null;
+  license_url?: string | null;
+  attribution_text?: string;
+  note: string;
+}

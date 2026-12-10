@@ -28,6 +28,8 @@ coverage/
 # Local services and data
 .postgres-data/
 redis-data/
+.data/
+visual-assets/
 *.db
 *.sqlite3
 

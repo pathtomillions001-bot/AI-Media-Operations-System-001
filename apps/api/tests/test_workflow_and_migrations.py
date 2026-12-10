@@ -202,6 +202,17 @@ def test_phase4_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None
         job_columns = {row[1] for row in connection.execute("PRAGMA table_info(intelligence_jobs)")}
     assert "script_projects" in table_names
     assert "script_scenes" in table_names
+    assert {
+        "visual_projects",
+        "visual_style_versions",
+        "visual_assets",
+        "visual_asset_sources",
+        "visual_render_jobs",
+        "visual_quality_reports",
+        "visual_approval_events",
+        "visual_cost_records",
+        "visual_render_workers",
+    } <= table_names
     assert "script_project_id" in job_columns
 
     downgrade = subprocess.run(
@@ -232,4 +243,5 @@ def test_phase4_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None
     assert "script_projects" not in table_names
     assert "script_scenes" not in table_names
     assert "research_dossiers" in table_names
+    assert not any(name.startswith("visual_") for name in table_names)
     assert "script_project_id" not in job_columns

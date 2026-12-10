@@ -15,6 +15,7 @@ import {
   ExternalLink,
   FileCheck2,
   Filter,
+  Film,
   BookOpen,
   Gauge,
   Globe2,
@@ -66,6 +67,7 @@ import {
 } from "@/lib/api";
 import ResearchStudio from "@/components/research-studio";
 import ScriptStudio from "@/components/script-studio";
+import VisualProductionStudio from "@/components/visual-production-studio";
 import type {
   Competitor,
   CompetitorAnalysis,
@@ -89,6 +91,7 @@ const navigation = [
   { section: "proposals", name: "Proposal Review", icon: FileCheck2 },
   { section: "research", name: "Research Studio", icon: ShieldCheck },
   { section: "scripts", name: "Script Studio", icon: BookOpen },
+  { section: "visuals", name: "Visual Production Studio", icon: Film },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -119,6 +122,10 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
   scripts: {
     title: "Script Studio",
     description: "Develop evidence-linked documentary narration with durable checkpoints and required human approvals.",
+  },
+  visuals: {
+    title: "Visual Production Studio",
+    description: "Plan rights-aware visual assets and scene-level previews from approved Phase 4 scripts.",
   },
   runs: {
     title: "Discovery Runs",
@@ -1548,6 +1555,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "proposals" ? <ProposalReview /> : null}
       {currentSection === "research" ? <ResearchStudio /> : null}
       {currentSection === "scripts" ? <ScriptStudio /> : null}
+      {currentSection === "visuals" ? <VisualProductionStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

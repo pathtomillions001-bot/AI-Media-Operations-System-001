@@ -44,6 +44,17 @@ from app.models.storytelling import (
     ScriptSupplementalResearchRequest,
     ScriptVersion,
 )
+from app.models.visual import (
+    VisualApprovalEvent,
+    VisualAsset,
+    VisualAssetSource,
+    VisualCostRecord,
+    VisualProject,
+    VisualQualityReport,
+    VisualRenderJob,
+    VisualRenderWorker,
+    VisualStyleVersion,
+)
 
 __all__ = [
     "AIRequestLog",
@@ -88,5 +99,14 @@ __all__ = [
     "SystemAuditEvent",
     "TopicCandidate",
     "TopicCluster",
+    "VisualApprovalEvent",
+    "VisualAsset",
+    "VisualAssetSource",
+    "VisualCostRecord",
+    "VisualProject",
+    "VisualQualityReport",
+    "VisualRenderJob",
+    "VisualRenderWorker",
+    "VisualStyleVersion",
     "WorkflowRun",
 ]

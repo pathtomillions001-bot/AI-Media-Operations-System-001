@@ -65,6 +65,7 @@ const navigation = [
   { name: "Content Planner", icon: CalendarDays, href: null, current: false },
   { name: "Research Studio", icon: Globe2, href: "/intelligence/research", current: false },
   { name: "Script Studio", icon: BookOpen, href: "/intelligence/scripts", current: false },
+  { name: "Visual Production Studio", icon: Film, href: "/intelligence/visuals", current: false },
   { name: "Production Studio", icon: Film, href: null, current: false },
   { name: "Thumbnail Studio", icon: WandSparkles, href: null, current: false },
   { name: "Publishing Calendar", icon: CalendarDays, href: null, current: false },

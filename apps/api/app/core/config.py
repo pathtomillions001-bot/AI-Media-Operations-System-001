@@ -99,6 +99,37 @@ class Settings(BaseSettings):
     script_max_output_tokens: int = Field(default=6000, ge=512, le=12000)
     script_max_context_chars: int = Field(default=50000, ge=5000, le=150000)
 
+    # Phase 5 visual production is opt-in. Image credentials and model IDs are
+    # separate from text-model credentials because access and billing differ.
+    visual_storage_root: str = ".data/visual-assets"
+    visual_s3_endpoint_url: str = ""
+    visual_s3_bucket: str = ""
+    visual_s3_region: str = "us-east-1"
+    visual_s3_access_key_id: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    visual_s3_secret_access_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    visual_openai_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    visual_openai_image_model: str = ""
+    visual_image_request_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    visual_image_max_generation_bytes: int = Field(default=20000000, ge=1024, le=100000000)
+    visual_openai_enabled: bool = False
+    visual_worker_enabled: bool = True
+    visual_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
+    visual_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)
+    visual_worker_max_attempts: int = Field(default=2, ge=1, le=5)
+    visual_worker_concurrency: int = Field(default=1, ge=1, le=8)
+    visual_max_render_seconds: int = Field(default=900, ge=10, le=7200)
+    visual_max_resolution_width: int = Field(default=3840, ge=320, le=7680)
+    visual_max_resolution_height: int = Field(default=2160, ge=180, le=4320)
+    visual_default_width: int = Field(default=1920, ge=320, le=3840)
+    visual_default_height: int = Field(default=1080, ge=180, le=2160)
+    visual_default_frame_rate: int = Field(default=24, ge=1, le=60)
+    visual_max_frame_count: int = Field(default=1800, ge=1, le=7200)
+    visual_max_upload_bytes: int = Field(default=25000000, ge=1024, le=250000000)
+    visual_blender_executable: str = "blender"
+    visual_manim_executable: str = "manim"
+    visual_ffmpeg_executable: str = "ffmpeg"
+    visual_smithsonian_enabled: bool = False
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)
