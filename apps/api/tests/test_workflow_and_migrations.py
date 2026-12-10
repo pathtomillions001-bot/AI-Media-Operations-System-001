@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from httpx import AsyncClient
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+@pytest.mark.asyncio
+async def test_langgraph_foundation_workflow_executes_and_persists(
+    client: AsyncClient,
+    admin_headers: dict[str, str],
+    app,
+) -> None:
+    response = await client.post(
+        "/api/v1/orchestration/test",
+        headers=admin_headers,
+        json={"task": "Return a short foundation acknowledgement."},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["workflow_name"] == "foundation_test"
+    assert payload["status"] == "success"
+    assert payload["provider"] == "openai"
+    assert payload["fallback_used"] is False
+    assert payload["persistence_status"] == "persisted"
+    assert payload["response"] == "openai test response"
+
+    from app.models import WorkflowRun
+    from sqlalchemy import select
+
+    async with app.state.database.session_factory() as session:
+        run = await session.scalar(select(WorkflowRun))
+    assert run is not None
+    assert run.status == "success"
+    assert run.workflow_name == "foundation_test"
+
+
+@pytest.mark.asyncio
+async def test_workflow_retries_to_ollama_and_records_fallback(
+    client: AsyncClient,
+    admin_headers: dict[str, str],
+    app,
+) -> None:
+    from app.services.llm.errors import ErrorCategory, ProviderError
+
+    app.state.test_providers["openai"].behavior = lambda _: ProviderError(
+        "openai", ErrorCategory.TIMEOUT
+    )
+    response = await client.post(
+        "/api/v1/orchestration/test",
+        headers=admin_headers,
+        json={"task": "Exercise fallback."},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["provider"] == "ollama"
+    assert payload["fallback_used"] is True
+    assert payload["status"] == "success"
+
+    from app.models import AIRequestLog
+    from sqlalchemy import select
+
+    async with app.state.database.session_factory() as session:
+        rows = list((await session.scalars(select(AIRequestLog))).all())
+    assert [(row.provider_name, row.status, row.fallback_used) for row in rows] == [
+        ("openai", "failed", False),
+        ("ollama", "success", True),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_workflow_failure_returns_failure_not_fake_success(
+    client: AsyncClient,
+    admin_headers: dict[str, str],
+    app,
+) -> None:
+    from app.services.llm.errors import ErrorCategory, ProviderError
+
+    app.state.test_providers["openai"].behavior = lambda _: ProviderError(
+        "openai", ErrorCategory.AUTHENTICATION
+    )
+    response = await client.post(
+        "/api/v1/orchestration/test",
+        headers=admin_headers,
+        json={"task": "This must fail honestly."},
+    )
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["status"] == "failed"
+    assert payload["response"] is None
+    assert payload["error_category"] == "authentication"
+    assert "credential" in payload["error_message"].lower()
+
+
+@pytest.mark.asyncio
+async def test_workflow_failure_with_unavailable_fallback_is_recorded(
+    client: AsyncClient,
+    admin_headers: dict[str, str],
+    app,
+) -> None:
+    from app.services.llm.errors import ErrorCategory, ProviderError
+
+    app.state.test_providers["openai"].behavior = lambda _: ProviderError(
+        "openai", ErrorCategory.TIMEOUT
+    )
+    app.state.test_providers["ollama"].behavior = lambda _: ProviderError(
+        "ollama", ErrorCategory.NETWORK
+    )
+    response = await client.post(
+        "/api/v1/orchestration/test",
+        headers=admin_headers,
+        json={"task": "Both providers fail."},
+    )
+    assert response.status_code == 503
+    assert response.json()["status"] == "failed"
+    assert response.json()["fallback_used"] is True
+    assert response.json()["error_category"] == "network"
+
+
+@pytest.mark.asyncio
+async def test_activity_contains_metadata_without_prompt_text(
+    client: AsyncClient,
+    admin_headers: dict[str, str],
+) -> None:
+    private_task = "SENSITIVE USER TEXT MUST NOT BE PERSISTED"
+    await client.post(
+        "/api/v1/orchestration/test",
+        headers=admin_headers,
+        json={"task": private_task},
+    )
+    response = await client.get("/api/v1/system/activity", headers=admin_headers)
+    assert response.status_code == 200
+    body = response.text
+    assert "foundation_test" in body
+    assert private_task not in body
+
+
+def test_alembic_upgrade_creates_foundation_tables(tmp_path: Path) -> None:
+    database_path = tmp_path / "migration.sqlite3"
+    url = f"sqlite+aiosqlite:///{database_path}"
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = url
+    environment["ENVIRONMENT"] = "test"
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "-c", "apps/api/alembic.ini", "upgrade", "head"],
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    with sqlite3.connect(database_path) as connection:
+        table_names = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+    assert {
+        "workflow_runs",
+        "ai_request_logs",
+        "system_audit_events",
+        "alembic_version",
+    } <= table_names
