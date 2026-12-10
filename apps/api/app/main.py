@@ -20,6 +20,7 @@ from app.api.routes import (
     orchestration,
     providers,
     research,
+    shorts,
     storytelling,
     system,
     video,
@@ -37,6 +38,8 @@ from app.services.idempotency import IdempotencyGuard
 from app.services.llm.registry import ProviderRegistry, build_provider_registry
 from app.services.llm.retry import LLMRouter
 from app.services.providers import ProviderMonitoringService
+from app.shorts.worker import ShortsRenderWorkerLoop
+from app.video.processing import FFmpegVideoProcessor
 from app.video.worker import VideoRenderWorkerLoop
 from app.visual.service import VisualProductionService
 from app.visual.workflow import VisualProductionPlanningWorkflow
@@ -90,6 +93,8 @@ def create_app(
     visual_workflow = VisualProductionPlanningWorkflow(visual_service)
     audio_worker = AudioBackgroundWorker(db, runtime_settings)
     video_worker = VideoRenderWorkerLoop(db, runtime_settings)
+    shorts_processor = FFmpegVideoProcessor(runtime_settings)
+    shorts_worker = ShortsRenderWorkerLoop(runtime_settings, db.session_factory, shorts_processor)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -103,17 +108,26 @@ def create_app(
             video_worker_task = asyncio.create_task(
                 video_worker.run_forever(), name="phase7-video-worker"
             )
+        shorts_worker_task: asyncio.Task[None] | None = None
+        if runtime_settings.shorts_worker_enabled:
+            shorts_worker_task = asyncio.create_task(
+                shorts_worker.run_forever(), name="phase8-shorts-worker"
+            )
         try:
             yield
         finally:
             audio_worker.stop()
             video_worker.stop()
+            shorts_worker.stop()
             if audio_worker_task is not None:
                 with suppress(asyncio.CancelledError):
                     await audio_worker_task
             if video_worker_task is not None:
                 with suppress(asyncio.CancelledError):
                     await video_worker_task
+            if shorts_worker_task is not None:
+                with suppress(asyncio.CancelledError):
+                    await shorts_worker_task
             await intelligence_service.close()
             await visual_service.close()
             if owns_registry:
@@ -148,6 +162,8 @@ def create_app(
     app.state.visual_workflow = visual_workflow
     app.state.audio_worker = audio_worker
     app.state.video_worker = video_worker
+    app.state.shorts_worker = shorts_worker
+    app.state.shorts_processor = shorts_processor
     app.state.idempotency_guard = IdempotencyGuard()
     app.state.started_at = time.monotonic()
 
@@ -284,6 +300,7 @@ def create_app(
     api_router.include_router(visual.router)
     api_router.include_router(audio.router)
     api_router.include_router(video.router)
+    api_router.include_router(shorts.router)
     app.include_router(health.router)
     app.include_router(api_router)
     return app

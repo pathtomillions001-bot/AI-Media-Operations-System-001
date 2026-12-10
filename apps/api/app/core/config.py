@@ -222,6 +222,46 @@ class Settings(BaseSettings):
     video_worker_concurrency: int = Field(default=1, ge=1, le=4)
     video_max_concurrent_renders: int = Field(default=1, ge=1, le=8)
 
+    # ---------------------------------------------------------- Phase 8 shorts
+    shorts_storage_root: str = ".data/shorts"
+    shorts_worker_enabled: bool = False
+    shorts_worker_poll_seconds: float = Field(default=3, gt=0, le=60)
+    shorts_worker_lease_seconds: int = Field(default=600, ge=30, le=7200)
+    shorts_worker_max_attempts: int = Field(default=2, ge=1, le=5)
+    shorts_worker_concurrency: int = Field(default=1, ge=1, le=4)
+    shorts_default_width: int = Field(default=1080, ge=360, le=2160)
+    shorts_default_height: int = Field(default=1920, ge=640, le=4096)
+    shorts_default_fps_num: int = Field(default=30, ge=1, le=120)
+    shorts_default_fps_den: int = Field(default=1, ge=1, le=1001)
+    shorts_render_crf: int = Field(default=20, ge=0, le=51)
+    shorts_render_preset: str = "medium"
+    shorts_preview_crf: int = Field(default=28, ge=0, le=51)
+    shorts_preview_preset: str = "veryfast"
+    shorts_max_output_bytes: int = Field(default=524_288_000, ge=1_000_000)
+    shorts_max_candidates: int = Field(default=24, ge=1, le=200)
+    shorts_max_candidates_per_chapter: int = Field(default=4, ge=1, le=50)
+    shorts_min_opportunity_score: float = Field(default=0.35, ge=0.0, le=1.0)
+    shorts_min_clip_seconds: float = Field(default=5.0, ge=2.0, le=60.0)
+    shorts_max_clip_seconds: float = Field(default=180.0, ge=15.0, le=600.0)
+    shorts_hook_variants_min: int = Field(default=5, ge=3, le=12)
+    shorts_caption_max_chars: int = Field(default=32, ge=16, le=80)
+    shorts_caption_max_lines: int = Field(default=2, ge=1, le=3)
+    shorts_caption_max_cps: float = Field(default=20.0, ge=8.0, le=40.0)
+    shorts_opportunity_weights: dict = Field(
+        default_factory=lambda: {
+            "hook": 0.20,
+            "completeness": 0.20,
+            "educational": 0.15,
+            "significance": 0.15,
+            "visual": 0.10,
+            "clarity": 0.10,
+            "integrity": 0.10,
+        }
+    )
+    shorts_branding_text: str = ""
+    shorts_max_project_cost_usd: float = Field(default=25.0, ge=0.0)
+    shorts_budget_confirmed: bool = False
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)
