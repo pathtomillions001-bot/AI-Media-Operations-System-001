@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
-from app.api.routes import health, intelligence, orchestration, providers, system
+from app.api.routes import health, intelligence, orchestration, providers, research, system
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.security import error_payload, is_admin_request_authorized, unauthorized_response
@@ -234,6 +234,7 @@ def create_app(
     api_router.include_router(providers.router)
     api_router.include_router(orchestration.router)
     api_router.include_router(intelligence.router)
+    api_router.include_router(research.router)
     app.include_router(health.router)
     app.include_router(api_router)
     return app

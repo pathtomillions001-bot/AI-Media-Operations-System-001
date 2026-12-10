@@ -1,18 +1,19 @@
 # Neuro Documentary AI
 
-A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phase 1 platform foundations and Phase 2 research intelligence are implemented.** The current scope supports evidence-aware discovery and planning; it does not generate finished scripts, media, or published documentaries.
+A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phase 1 foundations, Phase 2 research intelligence, and Phase 3 human-reviewed research dossiers are implemented.** The current scope supports evidence-aware discovery, bounded source research, and review; it does not generate finished scripts, media, or published documentaries.
 
 ## Current capabilities
 
 - Async FastAPI operations API with health checks, request IDs, protected routes, and an authenticated same-origin dashboard proxy.
 - Provider-neutral OpenAI/Ollama routing, bounded retries, explicit failure classification, schema-validated outputs, and manual provider/workflow tests.
 - Phase 2 intelligence console: Opportunity Radar, Competitor Observatory, Trend Explorer, Proposal Review, Discovery Runs, and Intelligence Settings.
-- Durable research discovery with PostgreSQL checkpoints/jobs, leases, bounded retries, cancellation, source provenance, retention, evidence-aware scores, and reviewable proposals.
-- Optional Tavily web search, official YouTube Data API v3 public metadata, embeddings, and manual research inputs. Meta/TikTok stay disabled until eligible authorization is confirmed.
+- Durable Phase 2 discovery with PostgreSQL checkpoints/jobs, leases, bounded retries, cancellation, source provenance, retention, evidence-aware scores, and reviewable proposals.
+- Phase 3 Research Studio: dossiers linked only to human-approved proposals, opt-in bounded connectors/model processing, provenance and claim/citation ledgers, chronology, process gates, human review, and Markdown export.
+- Optional Tavily web search, OpenAlex/LOC/Smithsonian catalog sources, official YouTube Data API v3 public metadata, embeddings, and manual research inputs. Meta/TikTok stay disabled until eligible authorization is confirmed.
 - Separate long-running intelligence worker; migrations managed by Alembic.
 - Docker Compose development stack and Railway service configurations for the web, API, and worker, alongside Railway PostgreSQL/Redis services.
 
-**Not included:** documentary script production, fact-check editorial workflows, media generation/editing, publishing, or growth analytics. Phase 2 scores and proposals are decision support, not verified truth or platform-wide audience estimates.
+**Not included:** automated certification of historical truth, documentary script production, media generation/editing, publishing, or growth analytics. Phase 2 scores/proposals and Phase 3 readiness gates are decision support and process checks—not verified truth or platform-wide audience estimates.
 
 ## Railway-first deployment
 
@@ -42,17 +43,17 @@ Direct dependencies and lockfiles are in `apps/api/requirements*.lock` and `apps
 apps/
   api/
     app/api/routes/      # versioned operations, health and intelligence APIs
-    app/connectors/      # manual, Tavily, YouTube, embedding and optional-platform boundaries
+    app/connectors/      # search, public catalog, document extraction and optional-platform boundaries
     app/core/            # settings, safe structured logs and admin protection
     app/database/        # async engine/session lifecycle
-    app/intelligence/    # durable research workflow, scoring, service and worker
+    app/intelligence/    # Phase 2 discovery and Phase 3 checkpointed research dossier workflows
     app/models/          # foundation and intelligence tables
     app/services/        # activity, readiness and LLM provider routing
     alembic/             # authoritative versioned schema migrations
     tests/               # pytest suite with mocked providers and SQLite test DB
   web/
-    app/                 # dashboard, intelligence sections and same-origin proxy
-    components/          # system dashboard and intelligence console
+    app/                 # dashboard, intelligence/research sections and same-origin proxy
+    components/          # system dashboard, intelligence console and Research Studio
     lib/                 # typed API client and signed dashboard sessions
     tests/               # Vitest / Testing Library
     vercel.json          # optional Vercel build configuration
@@ -137,5 +138,6 @@ The suite uses deterministic mocks, SQLite, and fake Redis where appropriate. It
 
 - [Phase 1 foundation](docs/PHASE_1_IMPLEMENTATION.md)
 - [Phase 2 intelligence implementation](docs/PHASE_2_IMPLEMENTATION.md)
+- [Phase 3 research dossier implementation](docs/PHASE_3_IMPLEMENTATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)

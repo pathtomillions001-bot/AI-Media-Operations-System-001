@@ -17,7 +17,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.database.engine import Database
 from app.intelligence.service import IntelligenceService
-from app.models import DiscoveryRun, IntelligenceJob
+from app.models import DiscoveryRun, IntelligenceJob, ResearchDossier, ResearchRun
 from app.services.activity import ActivityService
 from app.services.llm.registry import build_provider_registry
 from app.services.llm.retry import LLMRouter
@@ -30,6 +30,7 @@ class JobClaim:
     job_id: uuid.UUID
     job_type: str
     run_id: uuid.UUID | None
+    research_dossier_id: uuid.UUID | None
     payload: dict[str, Any]
     attempt_count: int
     max_attempts: int
@@ -188,10 +189,37 @@ class IntelligenceWorker:
                     run.max_attempts = job.max_attempts
                     run.started_at = run.started_at or now
                     run.lease_until = lease_until
+            if job.research_dossier_id is not None:
+                dossier = await session.get(ResearchDossier, job.research_dossier_id)
+                if dossier is None or dossier.status in {"cancelled", "rejected", "reviewed"}:
+                    job.status = "cancelled"
+                    job.completed_at = now
+                    job.lease_until = None
+                    job.locked_by = None
+                    await session.commit()
+                    return None
+                if dossier.status == "paused":
+                    job.status = "cancelled"
+                    job.completed_at = now
+                    job.lease_until = None
+                    job.locked_by = None
+                    await session.commit()
+                    return None
+                dossier.status = "running"
+                dossier.current_node = dossier.current_node or "initialize"
+                dossier.updated_at = now
+                if dossier.latest_run_id is not None:
+                    research_run = await session.get(ResearchRun, dossier.latest_run_id)
+                    if research_run is not None:
+                        research_run.status = "running"
+                        research_run.attempt_count = job.attempt_count
+                        research_run.started_at = research_run.started_at or now
+                        research_run.completed_at = None
             claim = JobClaim(
                 job_id=job.id,
                 job_type=job.job_type,
                 run_id=job.run_id,
+                research_dossier_id=job.research_dossier_id,
                 payload=dict(job.payload or {}),
                 attempt_count=job.attempt_count,
                 max_attempts=job.max_attempts,
@@ -207,6 +235,12 @@ class IntelligenceWorker:
         if claim.job_type == "competitor_refresh":
             competitor_id = uuid.UUID(str(claim.payload["competitor_id"]))
             await self.service.competitors.refresh(competitor_id)
+            return
+        if claim.job_type == "research_dossier":
+            dossier_id_value = claim.research_dossier_id or uuid.UUID(
+                str(claim.payload["dossier_id"])
+            )
+            await self.service.research.workflow.execute(dossier_id_value)
             return
         if claim.job_type == "proposal_generate":
             candidate_id_value = claim.payload.get("candidate_id")
@@ -270,6 +304,25 @@ class IntelligenceWorker:
                     run.completed_at = now
                     run.lease_until = None
                     job.status = "cancelled"
+            if claim.research_dossier_id is not None:
+                dossier = await session.get(ResearchDossier, claim.research_dossier_id)
+                research_run = (
+                    await session.get(ResearchRun, dossier.latest_run_id)
+                    if dossier is not None and dossier.latest_run_id
+                    else None
+                )
+                if dossier is None or dossier.status in {"cancelled", "rejected"}:
+                    job.status = "cancelled"
+                    job.completed_at = now
+                    if research_run is not None:
+                        research_run.status = "cancelled"
+                        research_run.current_node = "cancelled"
+                        research_run.completed_at = now
+                elif dossier.status == "paused":
+                    job.status = "completed"
+                    if research_run is not None:
+                        research_run.status = "paused"
+                        research_run.completed_at = None
             await session.commit()
 
     async def _fail_or_retry(self, claim: JobClaim, category: str, safe_message: str) -> None:
@@ -283,7 +336,14 @@ class IntelligenceWorker:
             run = (
                 await session.get(DiscoveryRun, claim.run_id) if claim.run_id is not None else None
             )
-            cancelled = run is not None and run.status in {"cancelled", "cancelling"}
+            research_dossier = (
+                await session.get(ResearchDossier, claim.research_dossier_id)
+                if claim.research_dossier_id is not None
+                else None
+            )
+            cancelled = (run is not None and run.status in {"cancelled", "cancelling"}) or (
+                research_dossier is not None and research_dossier.status == "cancelled"
+            )
             job.status = "cancelled" if cancelled else "retrying" if should_retry else "failed"
             job.error_category = category[:80]
             job.error_message = safe_message[:500]
@@ -314,6 +374,34 @@ class IntelligenceWorker:
                 run.lease_until = None
                 if not should_retry:
                     run.completed_at = now
+            if claim.research_dossier_id is not None:
+                dossier = research_dossier
+                research_run = (
+                    await session.get(ResearchRun, dossier.latest_run_id)
+                    if dossier is not None and dossier.latest_run_id
+                    else None
+                )
+                if dossier is not None:
+                    if cancelled:
+                        dossier.status = "cancelled"
+                        dossier.current_node = "cancelled"
+                        dossier.updated_at = now
+                    else:
+                        dossier.status = "retrying" if should_retry else "failed"
+                        dossier.current_node = dossier.current_node or "failed"
+                        dossier.updated_at = now
+                if research_run is not None:
+                    research_run.status = (
+                        "cancelled" if cancelled else "retrying" if should_retry else "failed"
+                    )
+                    research_run.current_node = dossier.current_node if dossier else "failed"
+                    research_errors = dict(research_run.error_summary or {})
+                    recent_errors = list(research_errors.get("errors", []))
+                    recent_errors.append({"category": category[:80], "message": safe_message[:300]})
+                    research_errors["errors"] = recent_errors[-10:]
+                    research_run.error_summary = research_errors
+                    if cancelled or not should_retry:
+                        research_run.completed_at = now
             await session.commit()
 
 

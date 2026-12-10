@@ -21,7 +21,7 @@ Railway intelligence-worker ── PostgreSQL job leases/checkpoints + Redis cac
 - **Redis** supports readiness/cache. Durable work is stored in PostgreSQL with leases and retries; Redis is not the job system of record.
 - **Worker** is a distinct long-lived process (`python -m app.intelligence.worker`). It runs on Railway, not as a Vercel serverless function.
 
-The all-Railway topology is the recommended target for the current Phase 2 app. The existing Vercel config and Supabase connection support are optional alternatives; neither is required. If the web app is moved off Railway, it must call an API origin reachable from that host and the token stays server-side.
+The all-Railway topology is the recommended target for the current Phase 3 research app. The existing Vercel config and Supabase connection support are optional alternatives; neither is required. If the web app is moved off Railway, it must call an API origin reachable from that host and the token stays server-side.
 
 ## Request and security flow
 
@@ -53,7 +53,7 @@ The provider interface in `services/llm/base.py` provides generation and connect
 
 ## Phase 1 workflow and state
 
-The foundation LangGraph workflow is a manual test path that submits a short task to the configured LLM router and persists workflow/attempt metadata. Its graph execution state is in memory and is not a crash-resumable checkpoint store. It is separate from Phase 2's durable discovery workflow.
+The foundation LangGraph workflow is a manual test path that submits a short task to the configured LLM router and persists workflow/attempt metadata. Its graph execution state is in memory and is not a crash-resumable checkpoint store. It is separate from Phase 2's durable discovery workflow and Phase 3's dossier checkpoints.
 
 ## Phase 2 intelligence workflow
 
@@ -63,9 +63,19 @@ Source text and search results are untrusted evidence, never model instructions.
 
 Phase 2 provides opportunity, competitor, trend, proposal-review, discovery-run, and settings views. It does not provide end-to-end documentary writing, media generation, editing, publishing, or audience analytics.
 
+## Phase 3 research dossiers
+
+Phase 3 lives in `app/intelligence/research_workflow.py`, `app/intelligence/research_service.py`, and the `/api/v1/research` router. It can only be started from a human-approved Phase 2 proposal. The dossier, run checkpoints, source/claim/citation ledger, chronology, gates, and review record are durable PostgreSQL rows; the existing intelligence worker claims `research_dossier` jobs alongside Phase 2 jobs.
+
+The research graph persists checkpoints and control flags in `ResearchRun.state_json` and stage status. External provider query hashes/outcomes, source IDs, warnings, budget counters, and agent outputs are persisted; raw source bodies are not. Pause/cancel checks occur at stage boundaries, while source/claim validation prevents a model from creating a citation unless its quote matches an in-scope stored excerpt/title/date. The graph applies explicit per-run query, source, external-request, model-call, and token caps. It uses selected catalog/search connectors only; a public-page extractor checks URL policy, DNS/address class, robots rules, redirects, access-control responses, byte/page limits, and document type.
+
+`Research Studio` is the Phase 3 UI. It requires an explicit connector selection to queue from the page, defaults model processing off, exposes provenance and evidence relationships, and lets an admin record human review or export Markdown. Gates are explainable process thresholds, not a historical fact-certification system. Phase 3 creates no script, media, or production job.
+
+See [`PHASE_3_IMPLEMENTATION.md`](PHASE_3_IMPLEMENTATION.md) for the connectors, data model, gate criteria, application defaults, API surface, and test scope.
+
 ## Persistence and privacy
 
-Alembic revisions create and evolve the Phase 1 foundation and Phase 2 intelligence tables. Application startup never runs `metadata.create_all()`. Railway's API service owns `alembic upgrade head`; verify that migration before starting the worker. Production database connection pool limits are configurable to fit the Railway PostgreSQL connection budget; if using another host such as Supabase, tune them for that service's connection limit. Supabase-style `sslmode` URI options are normalized for asyncpg.
+Alembic revisions create and evolve the Phase 1 foundation, Phase 2 intelligence tables, and Phase 3 research dossier tables. Application startup never runs `metadata.create_all()`. Railway's API service owns `alembic upgrade head`; verify that migration before starting the worker. Production database connection pool limits are configurable to fit the Railway PostgreSQL connection budget; if using another host such as Supabase, tune them for that service's connection limit. Supabase-style `sslmode` URI options are normalized for asyncpg.
 
 API/provider secrets are not stored in application rows. Source excerpts and public metadata have configured retention limits. Provider quota limits and any external API costs remain subject to the upstream provider's current terms and account limits.
 

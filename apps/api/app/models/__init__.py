@@ -20,6 +20,17 @@ from app.models.intelligence import (
     TopicCluster,
 )
 from app.models.intelligence_jobs import IntelligenceJob
+from app.models.research import (
+    ResearchAgentRun,
+    ResearchChronologyEntry,
+    ResearchCitation,
+    ResearchClaim,
+    ResearchClaimEvidence,
+    ResearchDossier,
+    ResearchReview,
+    ResearchRun,
+    ResearchSource,
+)
 
 __all__ = [
     "AIRequestLog",
@@ -37,7 +48,16 @@ __all__ = [
     "NicheConfiguration",
     "OpportunityScore",
     "ProposalSource",
+    "ResearchAgentRun",
+    "ResearchCitation",
+    "ResearchClaim",
+    "ResearchClaimEvidence",
+    "ResearchChronologyEntry",
+    "ResearchDossier",
     "ResearchQuery",
+    "ResearchReview",
+    "ResearchRun",
+    "ResearchSource",
     "RunSource",
     "ScoringConfiguration",
     "SourceRegistry",

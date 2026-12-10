@@ -63,6 +63,7 @@ import {
   updateScoringConfiguration,
   updateTaxonomyCategory,
 } from "@/lib/api";
+import ResearchStudio from "@/components/research-studio";
 import type {
   Competitor,
   CompetitorAnalysis,
@@ -84,6 +85,7 @@ const navigation = [
   { section: "competitors", name: "Competitor Observatory", icon: Users },
   { section: "trends", name: "Trend Explorer", icon: BarChart3 },
   { section: "proposals", name: "Proposal Review", icon: FileCheck2 },
+  { section: "research", name: "Research Studio", icon: ShieldCheck },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -106,6 +108,10 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
   proposals: {
     title: "Proposal Review",
     description: "Develop documentary research briefs and keep every approval under human control.",
+  },
+  research: {
+    title: "Research Studio",
+    description: "Build bounded, provenance-aware dossiers from human-approved Phase 2 proposals.",
   },
   runs: {
     title: "Discovery Runs",
@@ -238,7 +244,7 @@ function AppShell({
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="phase-mark"><span className="phase-dot" /><span>PHASE 02 · INTELLIGENCE</span></div>
+          <div className="phase-mark"><span className="phase-dot" /><span>{section === "research" ? "PHASE 03 · RESEARCH" : "PHASE 02 · INTELLIGENCE"}</span></div>
           <div className="sidebar-version">Evidence first · human reviewed</div>
         </div>
       </aside>
@@ -249,7 +255,7 @@ function AppShell({
             <Link href="/">Workspace</Link><ChevronRight size={14} /><strong>{meta.title}</strong>
           </div>
           <div className="topbar-actions">
-            <span className="environment-tag"><span />INTELLIGENCE DEPARTMENT</span>
+            <span className="environment-tag"><span />{section === "research" ? "PHASE 03 RESEARCH" : "INTELLIGENCE DEPARTMENT"}</span>
             {onRefresh ? (
               <button
                 aria-label={`Refresh ${meta.title.toLowerCase()}`}
@@ -279,7 +285,7 @@ function AppShell({
           <footer className="page-footer intelligence-footer">
             <span>PUBLIC / USER-SUPPLIED EVIDENCE ONLY</span>
             <span>ESTIMATES ARE LABELED · UNKNOWN IS NOT ZERO</span>
-            <span>PHASE 02 · NOT PRODUCTION AUTHORIZATION</span>
+            <span>{section === "research" ? "PHASE 03 · NO SCRIPT OR MEDIA PRODUCTION" : "PHASE 02 · NOT PRODUCTION AUTHORIZATION"}</span>
           </footer>
         </div>
       </main>
@@ -1073,6 +1079,7 @@ function ProposalReview() {
                 <div className="proposal-actions">
                   <span>Score {formatScore(proposal.opportunity_score)} · {statusLabel(proposal.confidence)} confidence</span>
                   <div>
+                    {proposal.status === "approved" ? <Link className="intel-secondary-button" href="/intelligence/research">Open Phase 3 research <ArrowRight size={12} /></Link> : null}
                     <button className="intel-secondary-button" disabled={busyId === proposal.id} onClick={() => void saveProposal(proposal)} type="button">Save edits</button>
                     <button className="intel-secondary-button" disabled={busyId === proposal.id} onClick={() => void saveProposal(proposal, "saved")} type="button">Save</button>
                     <button className="intel-secondary-button" disabled={busyId === proposal.id} onClick={() => void saveProposal(proposal, "rejected")} type="button">Reject</button>
@@ -1532,6 +1539,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "competitors" ? <CompetitorObservatory /> : null}
       {currentSection === "trends" ? <TrendExplorer /> : null}
       {currentSection === "proposals" ? <ProposalReview /> : null}
+      {currentSection === "research" ? <ResearchStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

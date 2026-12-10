@@ -197,9 +197,11 @@ class IntelligenceService:
             self.connectors.youtube,
             retention_days=settings.youtube_data_retention_days,
         )
+        from app.intelligence.research_service import ResearchService
         from app.intelligence.workflow import DiscoveryWorkflow
 
         self.workflow = DiscoveryWorkflow(self, llm_router=llm_router)
+        self.research = ResearchService(self, llm_router)
 
     async def bootstrap(self) -> None:
         if self._bootstrapped:
@@ -216,6 +218,7 @@ class IntelligenceService:
         self._bootstrapped = True
 
     async def close(self) -> None:
+        await self.research.close()
         await self.connectors.close()
 
     async def get_categories(self) -> TaxonomyCategoryList:

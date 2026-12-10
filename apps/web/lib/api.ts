@@ -20,6 +20,19 @@ import type {
   ProviderName,
   ProviderTestResult,
   ProvidersResponse,
+  ResearchActionResult,
+  ResearchClaim,
+  ResearchClaimCreate,
+  ResearchClaimUpdate,
+  ResearchConnectorStatusResponse,
+  ResearchDossierDetail,
+  ResearchDossierList,
+  ResearchDossier,
+  ResearchExport,
+  ResearchReviewRequest,
+  ResearchSourceCreate,
+  ResearchSourceRecord,
+  ResearchSourceUpdate,
   Schedule,
   ScoringConfiguration,
   SourceList,
@@ -334,4 +347,107 @@ export function updateProposal(
   payload: { status?: string | null; notes?: string | null; revised_angle?: string | null },
 ): Promise<Proposal> {
   return mutate(`/api/v1/intelligence/proposals/${encodeURIComponent(proposalId)}`, "PATCH", payload);
+}
+
+export function getResearchConnectorStatus(): Promise<ResearchConnectorStatusResponse> {
+  return request("/api/v1/research/connectors");
+}
+
+export function listResearchDossiers(options: {
+  limit?: number;
+  offset?: number;
+  status?: string;
+} = {}): Promise<ResearchDossierList> {
+  return request(
+    `/api/v1/research/dossiers${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+      status: options.status,
+    })}`,
+  );
+}
+
+export function createResearchDossier(payload: {
+  proposal_id: string;
+  connectors: string[];
+  allow_model_processing: boolean;
+}): Promise<ResearchDossier> {
+  return mutate("/api/v1/research/dossiers", "POST", payload);
+}
+
+export function getResearchDossier(dossierId: string): Promise<ResearchDossierDetail> {
+  return request(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}`);
+}
+
+export function pauseResearchDossier(dossierId: string): Promise<ResearchActionResult> {
+  return mutate(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/pause`, "POST");
+}
+
+export function resumeResearchDossier(dossierId: string): Promise<ResearchActionResult> {
+  return mutate(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/resume`, "POST");
+}
+
+export function retryResearchDossier(dossierId: string): Promise<ResearchActionResult> {
+  return mutate(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/retry`, "POST");
+}
+
+export function cancelResearchDossier(dossierId: string): Promise<ResearchActionResult> {
+  return mutate(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/cancel`, "POST");
+}
+
+export function addResearchSource(
+  dossierId: string,
+  payload: ResearchSourceCreate,
+): Promise<ResearchSourceRecord> {
+  return mutate(
+    `/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/sources`,
+    "POST",
+    payload,
+  );
+}
+
+export function updateResearchSource(
+  dossierId: string,
+  sourceId: string,
+  payload: ResearchSourceUpdate,
+): Promise<ResearchSourceRecord> {
+  return mutate(
+    `/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/sources/${encodeURIComponent(sourceId)}`,
+    "PATCH",
+    payload,
+  );
+}
+
+export function addResearchClaim(
+  dossierId: string,
+  payload: ResearchClaimCreate,
+): Promise<ResearchClaim> {
+  return mutate(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/claims`, "POST", payload);
+}
+
+export function updateResearchClaim(
+  dossierId: string,
+  claimId: string,
+  payload: ResearchClaimUpdate,
+): Promise<ResearchClaim> {
+  return mutate(
+    `/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/claims/${encodeURIComponent(claimId)}`,
+    "PATCH",
+    payload,
+  );
+}
+
+export function reviewResearchDossier(
+  dossierId: string,
+  payload: ResearchReviewRequest,
+): Promise<ResearchActionResult> {
+  return mutate(
+    `/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/review`,
+    "POST",
+    payload,
+  );
+}
+
+export function exportResearchDossier(dossierId: string): Promise<ResearchExport> {
+  return request(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/export`);
 }

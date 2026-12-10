@@ -470,6 +470,258 @@ export interface ProposalList {
   offset: number;
 }
 
+export type ResearchConnectorName =
+  | "existing_search"
+  | "openalex"
+  | "library_of_congress"
+  | "smithsonian";
+
+export interface ResearchConnectorStatus {
+  name: ResearchConnectorName;
+  status: string;
+  configured: boolean;
+  selected: boolean;
+  description: string;
+  data_types: string[];
+}
+
+export interface ResearchConnectorStatusResponse {
+  items: ResearchConnectorStatus[];
+  limits: Record<string, number>;
+  notice: string;
+}
+
+export interface ResearchReadinessGate {
+  key: string;
+  status: string;
+  blocking: boolean;
+  reason: string;
+}
+
+export interface ResearchReadiness {
+  version?: string;
+  status?: string;
+  can_approve?: boolean;
+  human_review_required?: boolean;
+  blocking_gate_count?: number;
+  gates?: ResearchReadinessGate[];
+  metrics?: Record<string, number>;
+  limitations?: string[];
+}
+
+export interface ResearchRun {
+  id: string;
+  status: string;
+  current_node: string | null;
+  progress: number;
+  stage_status: Record<string, string>;
+  attempt_count: number;
+  external_request_count: number;
+  model_call_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  error_summary: Record<string, unknown>;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface ResearchDossier {
+  id: string;
+  proposal_id: string;
+  title: string;
+  status: string;
+  connector_selection: ResearchConnectorName[];
+  allow_model_processing: boolean;
+  current_node: string | null;
+  progress: number;
+  readiness: ResearchReadiness;
+  gaps: Array<Record<string, unknown>>;
+  cost_controls: Record<string, unknown>;
+  review_outcome: string | null;
+  review_note: string | null;
+  reviewed_at: string | null;
+  latest_run: ResearchRun | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ResearchDossierList {
+  items: ResearchDossier[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ResearchDossierDetail {
+  dossier: ResearchDossier;
+  proposal: {
+    id: string;
+    working_title: string;
+    status: string;
+    central_question: string | null;
+    recommended_angle: string | null;
+    research_questions: string[];
+    disputed_points: string[];
+    caution_claims: string[];
+  };
+  sources: ResearchSourceRecord[];
+  citations: ResearchCitation[];
+  claims: ResearchClaim[];
+  chronology: ResearchChronology[];
+  agents: ResearchAgentRun[];
+  reviews: ResearchReview[];
+}
+
+export interface ResearchSourceRecord {
+  id: string;
+  title: string;
+  url: string | null;
+  publisher: string;
+  author: string | null;
+  published_at: string | null;
+  event_date: string | null;
+  source_type: string;
+  provider: string;
+  access_level: string;
+  license_name: string | null;
+  excerpt: string;
+  content_sha256: string | null;
+  independence_group: string;
+  independence_rationale: string;
+  evaluation_score: number;
+  evaluation: Record<string, unknown>;
+  retrieved_at: string;
+}
+
+export interface ResearchCitation {
+  id: string;
+  source_id: string;
+  reference: string;
+  locator: string;
+  quote: string;
+  quote_verified: boolean;
+}
+
+export interface ResearchEvidenceLink {
+  id: string;
+  source_id: string;
+  citation_id: string;
+  relationship: "supports" | "refutes" | "context" | string;
+  confidence: "low" | "medium" | "high" | string;
+  rationale: string;
+  added_by: string;
+}
+
+export interface ResearchClaim {
+  id: string;
+  text: string;
+  claim_type: string;
+  atomicity_status: "candidate" | "atomic" | "compound" | string;
+  review_status: "unreviewed" | "in_review" | "contested" | "resolved" | "excluded" | string;
+  is_material: boolean;
+  scope_note: string;
+  review_note: string | null;
+  created_by: string;
+  evidence: ResearchEvidenceLink[];
+}
+
+export interface ResearchChronology {
+  id: string;
+  source_id: string;
+  citation_id: string | null;
+  date_start: string | null;
+  date_end: string | null;
+  date_label: string;
+  entry_type: string;
+  description: string;
+  date_basis: string;
+}
+
+export interface ResearchAgentRun {
+  id: string;
+  agent_name: string;
+  status: string;
+  analysis_method: string;
+  output: Record<string, unknown>;
+  evidence_source_ids: string[];
+  warning_codes: string[];
+  input_tokens: number;
+  output_tokens: number;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface ResearchReview {
+  id: string;
+  outcome: string;
+  reviewer_label: string;
+  note: string;
+  sensitive_handling_acknowledged: boolean;
+  readiness_snapshot: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ResearchActionResult {
+  dossier: ResearchDossier;
+  message: string;
+}
+
+export interface ResearchExport {
+  filename: string;
+  media_type: string;
+  markdown: string;
+}
+
+export interface ResearchSourceCreate {
+  title: string;
+  url: string | null;
+  publisher: string;
+  author?: string | null;
+  published_at?: string | null;
+  event_date?: string | null;
+  excerpt: string;
+  source_type: string;
+  license_name?: string | null;
+  fetch_public_url: boolean;
+}
+
+export interface ResearchSourceUpdate {
+  independence_group: string;
+  independence_rationale: string;
+}
+
+export interface ResearchCitationInput {
+  source_id: string;
+  quote: string;
+  locator: string;
+  relationship: "supports" | "refutes" | "context";
+  confidence: "low" | "medium" | "high";
+  rationale: string;
+}
+
+export interface ResearchClaimCreate {
+  text: string;
+  claim_type: "source_assertion" | "historical_fact" | "interpretation" | "date";
+  is_material: boolean;
+  scope_note: string;
+  citations: ResearchCitationInput[];
+}
+
+export interface ResearchClaimUpdate {
+  atomicity_status?: "candidate" | "atomic" | "compound";
+  review_status?: "unreviewed" | "in_review" | "contested" | "resolved" | "excluded";
+  is_material?: boolean;
+  scope_note?: string;
+  review_note?: string;
+}
+
+export interface ResearchReviewRequest {
+  outcome: "ready_for_future_development" | "needs_more_research" | "rejected";
+  note: string;
+  sensitive_handling_acknowledged: boolean;
+}
+
 export interface Schedule {
   id: string;
   schedule_type: "discovery" | "competitor_refresh" | string;

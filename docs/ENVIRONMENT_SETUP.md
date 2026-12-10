@@ -52,6 +52,19 @@ Copy `.env.example` to `.env` at the repository root for local Compose. `.env` i
 | `TIKTOK_RESEARCH_ENABLED`, `TIKTOK_RESEARCH_APPROVED`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | TikTok remains disabled until approved Research API access is confirmed. |
 | `OPENAI_EMBEDDING_MODEL` | Optional semantic deduplication model; lexical matching works without embeddings. |
 
+## Phase 3 research dossier variables
+
+| Variable | Purpose |
+|---|---|
+| `OPENALEX_API_KEY` | Required to enable the OpenAlex scholarly catalog connector. |
+| `SMITHSONIAN_API_KEY` | Required to enable the Smithsonian Open Access connector; item-level rights still need to be checked. |
+| `RESEARCH_CONNECTOR_TIMEOUT_SECONDS` | Per-request connector timeout, bounded to 1–60 seconds (default 12). |
+| `RESEARCH_RESULTS_PER_QUERY` | Per-query provider result limit, 1–10 (default 5). |
+| `RESEARCH_MAX_QUERIES`, `RESEARCH_MAX_SOURCES`, `RESEARCH_MAX_EXTERNAL_REQUESTS` | Per-run caps for planned queries, collected sources, and external requests. |
+| `RESEARCH_MAX_MODEL_CALLS`, `RESEARCH_MODEL_TOKEN_BUDGET`, `RESEARCH_MAX_AGENT_OUTPUT_TOKENS` | Per-dossier model call and reported token budgets. Model processing is opt-in per dossier and defaults off. |
+
+Phase 3 connector use is opt-in per dossier. Connector credentials stay server-side; provider billing and quotas are separate from these application limits. See [`PHASE_3_IMPLEMENTATION.md`](PHASE_3_IMPLEMENTATION.md) for collection boundaries, readiness gates, quote/provenance handling, and non-production scope.
+
 ## Platform placement
 
 - **Railway (default):** configure the API and worker with `DATABASE_URL`, pool settings, `REDIS_URL`, `ADMIN_API_TOKEN`, and approved provider variables. Configure the web service with `BACKEND_API_URL`, the matching token, `DASHBOARD_ACCESS_PASSWORD`, and `SESSION_SECRET`. See [`RAILWAY_DEPLOYMENT.md`](RAILWAY_DEPLOYMENT.md).

@@ -75,6 +75,19 @@ class Settings(BaseSettings):
     discovery_max_signals: int = Field(default=80, ge=1, le=500)
     source_retention_days: int = Field(default=29, ge=1, le=365)
 
+    # Phase 3 public research sources are opt-in per dossier. API keys remain secret and
+    # are never included in connector status, persisted query parameters, or application logs.
+    openalex_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    smithsonian_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    research_connector_timeout_seconds: float = Field(default=12, gt=0, le=60)
+    research_results_per_query: int = Field(default=5, ge=1, le=10)
+    research_max_queries: int = Field(default=12, ge=1, le=30)
+    research_max_sources: int = Field(default=40, ge=1, le=100)
+    research_max_external_requests: int = Field(default=24, ge=1, le=100)
+    research_max_model_calls: int = Field(default=6, ge=0, le=6)
+    research_model_token_budget: int = Field(default=6000, ge=0, le=30000)
+    research_max_agent_output_tokens: int = Field(default=1000, ge=128, le=2000)
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)

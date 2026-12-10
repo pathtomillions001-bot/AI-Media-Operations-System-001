@@ -11,6 +11,7 @@ const sections = new Set([
   "competitors",
   "trends",
   "proposals",
+  "research",
   "runs",
   "settings",
 ]);

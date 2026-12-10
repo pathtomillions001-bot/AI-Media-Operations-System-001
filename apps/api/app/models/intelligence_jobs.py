@@ -19,6 +19,7 @@ class IntelligenceJob(Base):
     __table_args__ = (
         Index("ix_intelligence_jobs_claim", "status", "available_at", "lease_until"),
         Index("ix_intelligence_jobs_created", "created_at"),
+        Index("ix_intelligence_jobs_research_dossier", "research_dossier_id", "status"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -26,6 +27,9 @@ class IntelligenceJob(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="queued")
     run_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("discovery_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    research_dossier_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("research_dossiers.id", ondelete="SET NULL"), nullable=True
     )
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
