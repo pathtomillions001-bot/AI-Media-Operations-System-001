@@ -1,15 +1,27 @@
 # Architecture
 
-## Boundaries
+## Service boundaries and Railway-first topology
 
-This is a monorepo with two deployable services:
+The default hosted topology keeps all first-party app and data services in one Railway project:
 
-- **API (`apps/api`)** owns application configuration, operational APIs, provider integration, orchestration, persistence and readiness checks.
-- **Web (`apps/web`)** owns the dashboard UI and a same-origin server-side API proxy. Browser requests never call `localhost` or contain the administrative API token.
-- **PostgreSQL** owns durable Phase 1 records. Schema changes are applied through Alembic, never through `metadata.create_all()` at application startup.
-- **Redis** is currently connected and readiness-checked. It is not used as a queue or cache yet; no idle worker process is introduced.
+```text
+Browser
+  └─ Railway Web: Next.js dashboard + authenticated same-origin BFF
+       └─ Railway private network
+            └─ Railway API (FastAPI)
+                 ├─ Railway PostgreSQL: operational + intelligence state
+                 └─ Railway Redis: cache/readiness
 
-The root `docker-compose.yml` wires these services for local work. Railway configurations are provided for independent API and web deployments.
+Railway intelligence-worker ── PostgreSQL job leases/checkpoints + Redis cache
+```
+
+- **API (`apps/api`)** owns configuration, validated operations, provider/connector clients, orchestration, and database access.
+- **Web (`apps/web`)** owns the dashboard and authenticated same-origin backend-for-frontend (BFF). Browser JavaScript never calls `localhost`, receives `ADMIN_API_TOKEN`, or connects directly to PostgreSQL.
+- **PostgreSQL** owns foundation activity plus durable intelligence sources, runs/checkpoints, jobs, scores, proposals, schedules, usage, and retention timestamps. Alembic is the only schema migration authority.
+- **Redis** supports readiness/cache. Durable work is stored in PostgreSQL with leases and retries; Redis is not the job system of record.
+- **Worker** is a distinct long-lived process (`python -m app.intelligence.worker`). It runs on Railway, not as a Vercel serverless function.
+
+The all-Railway topology is the recommended target for the current Phase 2 app. The existing Vercel config and Supabase connection support are optional alternatives; neither is required. If the web app is moved off Railway, it must call an API origin reachable from that host and the token stays server-side.
 
 ## Request and security flow
 
@@ -18,49 +30,51 @@ Browser dashboard
   └─ same-origin /api/backend/api/v1/*
        └─ Next.js BFF validates signed dashboard session
             └─ server-side X-Admin-Token
-                 └─ FastAPI /api/v1/*
-                      ├─ PostgreSQL metadata
-                      ├─ Redis readiness
+                 └─ FastAPI /api/v1/* validates token
+                      ├─ PostgreSQL metadata and intelligence records
+                      ├─ Redis readiness/cache
                       └─ service layer
 ```
 
-`/health/live` and `/health/ready` are public and return only a small status field. `/api/v1/*` is protected by `X-Admin-Token` when configured; production startup fails if its token is shorter than 32 characters. In production, the web proxy also fails closed without a dashboard password and 32-character session secret. The dashboard session is signed, expires after eight hours, and is kept in an HTTP-only, secure-in-production cookie. The API token and provider keys are server-only environment values.
+`/health/live` and `/health/ready` are public and return a minimal status. `/api/v1/*` is protected by `X-Admin-Token` when configured; production startup rejects a token shorter than 32 characters. Production web auth fails closed without `DASHBOARD_ACCESS_PASSWORD` and a 32-character `SESSION_SECRET`. The signed dashboard session expires after eight hours and uses an HTTP-only, secure-in-production cookie. Admin, PostgreSQL, provider, and research credentials are server-only variables.
 
-CORS uses explicit origins, disallows wildcard origins and does not enable credentials. A request-ID middleware provides correlation without logging request bodies. Error responses omit stack traces and upstream response text. JSON logs use an allow-list of metadata fields.
+CORS accepts explicit origins only and does not enable credentials. With the BFF pattern the browser calls only the same-origin web host, so web-to-API traffic is server-to-server and does not rely on browser CORS. Request IDs are correlated without logging request bodies. Error responses omit stack traces and upstream response text; JSON logs use allow-listed metadata fields.
+
+Railway PostgreSQL is the default database. The application can also use Supabase PostgreSQL through the asyncpg-compatible URL normalization, but it does not use Supabase Auth, Data API, Storage, or a browser-side Supabase SDK. Keep database credentials off the web service's browser bundle and avoid exposing application tables through a Supabase API without RLS/grants.
 
 ## Provider adapters and router
 
-The provider interface in `services/llm/base.py` provides generation and connection testing. Each implementation returns a normalized `LLMResponse` with content, provider, model, duration, request ID and fallback flag.
+The provider interface in `services/llm/base.py` provides generation and connection testing. Each implementation returns a normalized `LLMResponse` with content, provider, model, duration, request ID, and fallback flag.
 
-- `OpenAIProvider` uses the asynchronous OpenAI Responses API. The SDK's internal retries are disabled so retry policy is centralized.
-- `OllamaProvider` uses the stateless OpenAI-compatible `/v1/chat/completions` endpoint. It does not use Ollama conversation state. A bearer key is optional for hosted endpoints.
-- Both adapters take model, timeout and endpoint from settings. No model ID is embedded in application logic.
-- Structured requests ask for JSON Schema output where supported. The common router independently validates the returned text with the requested Pydantic model. Invalid/missing fields are failures, never silently accepted.
+- `OpenAIProvider` uses the asynchronous OpenAI Responses API; SDK retries are disabled so retry policy is centralized.
+- `OllamaProvider` uses a stateless OpenAI-compatible `/v1/chat/completions` endpoint.
+- Structured requests ask for JSON Schema output where supported; the common router validates responses with Pydantic. Invalid or missing fields fail explicitly.
+- Retries and fallback are bounded and classified. Authentication and malformed-request failures do not silently fail over. Prompt/response bodies are not persisted in ordinary operational logs or activity rows.
 
-The router makes at most `LLM_MAX_RETRIES + 1` calls to an individual provider, with bounded exponential backoff. It can fail over only after retryable rate-limit/network/timeout/service errors or when the primary is explicitly not configured. Authentication, malformed/invalid requests and unsupported model capabilities do not silently fail over. If fallback also fails, the operation returns a categorized failure. Both attempts are recorded as metadata using one correlation ID, without prompt/response text.
+## Phase 1 workflow and state
 
-Manual provider and workflow POST operations accept an `Idempotency-Key`. A bounded five-minute in-process guard retains only a hash of the operation key and returns `409` for repeats; it never stores the body or generated output. The dashboard disables the initiating button while the call is active and sends a fresh key for a deliberate new run. The guard protects a single API process; multi-replica distributed idempotency should move to Redis or a durable coordination design before horizontal production scaling.
+The foundation LangGraph workflow is a manual test path that submits a short task to the configured LLM router and persists workflow/attempt metadata. Its graph execution state is in memory and is not a crash-resumable checkpoint store. It is separate from Phase 2's durable discovery workflow.
 
-Manual health checks are explicit small generation requests. A provider being configured is displayed separately from reachability. Startup and dashboard refresh do not call an LLM.
+## Phase 2 intelligence workflow
 
-## LangGraph and persistence
+The research workflow has bounded stages for configuration snapshot, niche profiling, query planning, collection/normalization, clustering, trend analysis, competitor analysis, evidence-aware scoring, optional proposal generation, quality checks, and finalization. Each stage persists checkpoints. PostgreSQL-backed jobs use atomic claims, leases, bounded retry/backoff, cancellation, and schedule claiming. The worker can resume by skipping completed stages.
 
-`FoundationWorkflow` builds a LangGraph `StateGraph` with a single well-defined workflow node: submit a test task to the configured LLM router, then return provider metadata and success/failure. This is a workflow foundation, not an autonomous documentary agent.
+Source text and search results are untrusted evidence, never model instructions. Provenance retains provider, URL, publisher, timestamps, classification, bounded excerpt, and expiry. Scores distinguish observed/estimated/unknown evidence; unknown values are not silently treated as zero. Trends report insufficient history instead of inventing momentum. YouTube data is limited to public API fields, while unsupported private audience/competitor insights are not inferred. Meta and TikTok integrations remain disabled unless eligible authorization/configuration is confirmed.
 
-The graph is compiled without a checkpointer in Phase 1; its execution state is in memory for the duration of the call. Workflow summaries and AI attempt metadata are stored in PostgreSQL, but this is **not durable graph checkpointing** and does not support crash-resumable long-running runs. LangGraph's checkpointer interface permits persistence; a later phase should add and integration-test the Postgres checkpoint package/saver and its schema lifecycle before claiming durable execution.
+Phase 2 provides opportunity, competitor, trend, proposal-review, discovery-run, and settings views. It does not provide end-to-end documentary writing, media generation, editing, publishing, or audience analytics.
 
-## Data model and privacy
+## Persistence and privacy
 
-Alembic revision `0001_foundation` creates:
+Alembic revisions create and evolve the Phase 1 foundation and Phase 2 intelligence tables. Application startup never runs `metadata.create_all()`. Railway's API service owns `alembic upgrade head`; verify that migration before starting the worker. Production database connection pool limits are configurable to fit the Railway PostgreSQL connection budget; if using another host such as Supabase, tune them for that service's connection limit. Supabase-style `sslmode` URI options are normalized for asyncpg.
 
-- `workflow_runs`: workflow ID/name, state, provider/model, duration, fallback, error category and timestamps.
-- `ai_request_logs`: correlation ID, operation, provider/model, status, duration, fallback, category and timestamps.
-- `system_audit_events`: event name, outcome, timestamp and allow-listed metadata.
+API/provider secrets are not stored in application rows. Source excerpts and public metadata have configured retention limits. Provider quota limits and any external API costs remain subject to the upstream provider's current terms and account limits.
 
-No API keys or provider credentials are stored in PostgreSQL. Prompt and model response bodies are not written to regular logs, activity events or workflow rows. The diagnostic-content setting is reserved but does not enable content capture in Phase 1.
+## Deployment configuration
 
-## Extending the system
+- `infrastructure/railway/api.toml`: API container, migrations, and HTTP health check.
+- `infrastructure/railway/intelligence-worker.toml`: separate long-running worker.
+- `infrastructure/railway/web.toml`: standalone Next.js web service (default deployment).
+- `apps/web/vercel.json`: optional Vercel build settings; `next.config.ts` uses standard Vercel output and standalone output for Docker/Railway.
+- `docker-compose.yml`: local PostgreSQL/Redis/API/worker/web stack; no hosted platform credentials are needed for deterministic tests.
 
-Future workflows should be separate, named graphs or subgraphs with explicit state schemas and bounded node responsibilities. Agents, tools, and model providers are distinct concepts: agents/workflow nodes invoke the provider interface; they must not contain provider SDK code. New persistent work should first define retries, idempotency, cancellation, checkpoints and state retention. Future media belongs in S3-compatible storage; only references/metadata belong in PostgreSQL. Redis may then back caching, distributed coordination or a separately deployed job system.
-
-Future content modules can be added behind the existing API/schema boundary: opportunity research, evidence and citation records, fact-checks, scripts, storyboards, assets, publishing and analytics. Their production behavior is intentionally out of scope now.
+See [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) and [`RAILWAY_DEPLOYMENT.md`](RAILWAY_DEPLOYMENT.md) for the Railway-only path. Optional alternatives are documented in [`SUPABASE_DEPLOYMENT.md`](SUPABASE_DEPLOYMENT.md) and [`VERCEL_DEPLOYMENT.md`](VERCEL_DEPLOYMENT.md).

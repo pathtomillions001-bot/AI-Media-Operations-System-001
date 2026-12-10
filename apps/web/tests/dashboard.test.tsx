@@ -128,7 +128,7 @@ describe("system dashboard", () => {
 
     expect(await screen.findByText("All systems operational")).toBeInTheDocument();
     expect(screen.getByText("Connected · relational storage")).toBeInTheDocument();
-    expect(screen.getByText("Connected · cache and queue foundation")).toBeInTheDocument();
+    expect(screen.getByText("Connected · cache available")).toBeInTheDocument();
     expect(screen.getByText("configured-openai-model")).toBeInTheDocument();
     expect(screen.getByText("provider test")).toBeInTheDocument();
     expect(screen.getByText("openai / configured-openai-model")).toBeInTheDocument();

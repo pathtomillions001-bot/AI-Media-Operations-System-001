@@ -2,41 +2,68 @@
 
 Copy `.env.example` to `.env` at the repository root for local Compose. `.env` is ignored by Git. Never commit live credentials.
 
-## Variables
+## Core variables
 
 | Variable | Purpose |
 |---|---|
 | `ENVIRONMENT` | `development`, `test`, `staging`, or `production`. Production requires a strong admin API token. |
-| `LOG_LEVEL` | Standard Python log level; application logs are JSON and metadata-only. |
+| `LOG_LEVEL` | Python log level; application logs are structured and metadata-only. |
 | `API_PORT`, `WEB_PORT` | Host ports for local Compose. |
-| `CORS_ORIGINS` | Comma-separated explicit browser origins; wildcard is rejected. Dashboard uses a same-origin proxy. |
-| `ADMIN_API_TOKEN` | Protects `/api/v1/*`; at least 32 characters in production. Passed to the web service server-side only. For direct host-run Next.js, copy `apps/web/.env.example` to `apps/web/.env.local` and use the same value. |
-| `BACKEND_API_URL` | Server-only API origin used by the Next.js proxy. Compose sets the internal service URL; production should use Railway private networking. |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local Compose PostgreSQL database/user/password. Use strong credentials outside local development. |
-| `DATABASE_URL` | SQLAlchemy async PostgreSQL URL. Railway may provide `postgres://`/`postgresql://`; these are normalized to `postgresql+asyncpg://`. |
-| `REDIS_URL` | Redis connection URL. Compose overrides it to the internal `redis` service. |
-| `LLM_PRIMARY_PROVIDER` | `openai` or `ollama`; default is OpenAI. |
-| `LLM_FALLBACK_PROVIDER` | `openai`, `ollama`, or `none`; default is Ollama and must differ from primary. |
-| `LLM_FALLBACK_ENABLED` | Enable/disable fallback. |
-| `LLM_REQUEST_TIMEOUT` | Per-provider request timeout in seconds. |
-| `LLM_MAX_RETRIES` | Additional retries per provider; bounded to 0–5. |
-| `LLM_RETRY_BACKOFF_SECONDS` | Base delay for bounded exponential backoff. |
-| `OPENAI_API_KEY` | Secret API key. Blank means unconfigured. |
-| `OPENAI_MODEL` | Required OpenAI model identifier. No model is hard-coded in application logic. |
-| `OPENAI_BASE_URL` | Optional compatible endpoint override. Leave blank for OpenAI's default API host. |
-| `OLLAMA_BASE_URL` | OpenAI-compatible endpoint, such as `http://localhost:11434/v1` or a hosted `/v1` endpoint. |
-| `OLLAMA_MODEL` | Model name configured at the Ollama endpoint. Blank means unconfigured. |
-| `OLLAMA_API_KEY` | Optional bearer key for hosted compatible endpoints. |
-| `DASHBOARD_ACCESS_PASSWORD` | Production web dashboard password. Do not use the API token as a browser-visible value. |
-| `SESSION_SECRET` | Random key, 32+ characters, used to sign the HTTP-only dashboard cookie. |
-| `DIAGNOSTIC_CONTENT_LOGGING` | Reserved future setting. Phase 1 never logs full prompts or responses, even if set. |
+| `CORS_ORIGINS` | Comma-separated explicit browser origins; wildcard is rejected. The same-origin BFF means the dashboard normally does not need direct browser-to-API CORS. |
+| `ADMIN_API_TOKEN` | Protects `/api/v1/*`; at least 32 characters in production. Shared by the Railway API and web services; never expose it as `NEXT_PUBLIC_*`. |
+| `BACKEND_API_URL` | Server-only API origin used by the Next.js proxy. For Railway, use the API's private service origin and its listening port (or an HTTPS public origin if intentionally exposed). |
+| `DATABASE_URL` | Async SQLAlchemy PostgreSQL URI. Railway Postgres is the default. Optional Supabase `postgresql://`/`postgres://` URIs are normalized for asyncpg, including `sslmode=require`. URL-encode special characters in credentials. |
+| `DATABASE_POOL_SIZE` | Per-process SQLAlchemy pool size; default 5. Tune for the database connection limit and number of API/worker replicas. |
+| `DATABASE_MAX_OVERFLOW` | Per-process overflow connections; default 0 to bound hosted connection use. |
+| `DATABASE_POOL_TIMEOUT_SECONDS` | Maximum wait for a pooled connection; default 30 seconds. |
+| `REDIS_URL` | Redis URL. Railway Redis is the default and is shared by API/worker; readiness also checks Redis. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local Compose PostgreSQL settings; not needed when using Railway PostgreSQL. |
 
-## Production settings
+## Web session and provider variables
 
-Set `ENVIRONMENT=production`, a random `ADMIN_API_TOKEN` (32+ characters), `DASHBOARD_ACCESS_PASSWORD`, and a random `SESSION_SECRET` (32+ characters). Set `DATABASE_URL`, `REDIS_URL`, provider endpoints/models/credentials as needed, and `BACKEND_API_URL` on the web service using a private Railway service URL. Do not use a public unauthenticated API proxy. Use HTTPS at the edge and a private network between web and API.
+| Variable | Purpose |
+|---|---|
+| `DASHBOARD_ACCESS_PASSWORD` | Production dashboard login password. |
+| `SESSION_SECRET` | Random value of at least 32 characters for the signed HTTP-only dashboard cookie. |
+| `LLM_PRIMARY_PROVIDER` | `openai` or `ollama`; default OpenAI. |
+| `LLM_FALLBACK_PROVIDER` | `openai`, `ollama`, or `none`; must differ from primary. |
+| `LLM_FALLBACK_ENABLED` | Enable or disable fallback routing. |
+| `LLM_REQUEST_TIMEOUT`, `LLM_MAX_RETRIES`, `LLM_RETRY_BACKOFF_SECONDS` | Bounded provider request/retry behavior. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | Optional OpenAI credentials, model, and compatible API endpoint. |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | Optional OpenAI-compatible Ollama endpoint, model, and hosted endpoint key. |
+| `DIAGNOSTIC_CONTENT_LOGGING` | Reserved setting; Phase 2 does not log full source bodies, prompts, or responses. |
 
-Generate secrets locally with a password manager or `openssl rand -hex 32`. Do not paste secrets into chat, source files, build args, or logs.
+## Phase 2 research and worker variables
+
+| Variable | Purpose |
+|---|---|
+| `WEB_SEARCH_PROVIDER` | `tavily` or `none`; manual/user-supplied research works without a search provider. |
+| `TAVILY_API_KEY`, `TAVILY_REQUEST_TIMEOUT_SECONDS`, `TAVILY_MAX_RESULTS`, `TAVILY_CACHE_TTL_SECONDS` | Optional search credentials and bounded search settings. Provider pricing/limits apply. |
+| `YOUTUBE_DATA_API_KEY`, `YOUTUBE_REQUEST_TIMEOUT_SECONDS`, `YOUTUBE_MAX_PAGES_PER_REFRESH`, `YOUTUBE_CACHE_TTL_SECONDS` | Optional YouTube Data API v3 public metadata connector. |
+| `YOUTUBE_DATA_RETENTION_DAYS` | Stored public-video metadata retention, limited to 30 days. |
+| `YOUTUBE_DAILY_QUOTA_LIMIT` | Optional local quota-unit cap; blank disables the application-side cap, not upstream limits. |
+| `YOUTUBE_QUOTA_UNIT_COSTS_JSON` | Optional JSON map of operations to operator-configured quota units. |
+| `DISCOVERY_MAX_QUERIES`, `DISCOVERY_MAX_SIGNALS`, `SOURCE_RETENTION_DAYS` | Bound research workload, result count, and source-excerpt retention. |
+| `INTELLIGENCE_WORKER_ENABLED` | Enables the separate durable worker process. |
+| `INTELLIGENCE_WORKER_POLL_SECONDS`, `INTELLIGENCE_WORKER_LEASE_SECONDS`, `INTELLIGENCE_MAX_ATTEMPTS` | Polling, job lease, and retry settings. |
+| `INTELLIGENCE_MIN_RUN_INTERVAL_SECONDS` | Minimum interval for queued discovery runs. |
+| `INTELLIGENCE_SCHEDULE_ENABLED` | Schedule claiming; disabled by default. Enable only when scheduled research is approved. |
+| `META_API_ENABLED`, `META_ACCESS_TOKEN` | Reserved Meta connector; disabled unless eligible authorization/configuration is supplied. |
+| `TIKTOK_RESEARCH_ENABLED`, `TIKTOK_RESEARCH_APPROVED`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | TikTok remains disabled until approved Research API access is confirmed. |
+| `OPENAI_EMBEDDING_MODEL` | Optional semantic deduplication model; lexical matching works without embeddings. |
+
+## Platform placement
+
+- **Railway (default):** configure the API and worker with `DATABASE_URL`, pool settings, `REDIS_URL`, `ADMIN_API_TOKEN`, and approved provider variables. Configure the web service with `BACKEND_API_URL`, the matching token, `DASHBOARD_ACCESS_PASSWORD`, and `SESSION_SECRET`. See [`RAILWAY_DEPLOYMENT.md`](RAILWAY_DEPLOYMENT.md).
+- **Supabase (optional database alternative):** only `DATABASE_URL` is needed; this app does not use Supabase Auth/Data API/Storage keys. See [`SUPABASE_DEPLOYMENT.md`](SUPABASE_DEPLOYMENT.md).
+- **Vercel (optional web alternative):** configure server-only `BACKEND_API_URL`, matching `ADMIN_API_TOKEN`, `DASHBOARD_ACCESS_PASSWORD`, and `SESSION_SECRET`. A Vercel-hosted web service needs an API origin reachable outside Railway's private network. See [`VERCEL_DEPLOYMENT.md`](VERCEL_DEPLOYMENT.md).
+
+## Production and local development
+
+In production set `ENVIRONMENT=production`, a random admin token of at least 32 characters, a strong dashboard password, and a random session secret of at least 32 characters. Keep all secrets in the hosting platforms' secret/environment UI, never in Git, frontend `NEXT_PUBLIC_*` variables, build arguments, or logs. Generate secrets with a password manager or `openssl rand -hex 32`; do not paste secrets into chat.
+
+The local Compose stack uses local PostgreSQL and Redis. The default hosted plan uses Railway PostgreSQL and Redis; `.env.example` contains development values only. See [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) for deploy order and smoke tests.
 
 ## Docker-specific Ollama endpoint
 
-Inside containers, `localhost` refers to the container itself. To use an Ollama daemon on the host, configure a host-reachable endpoint (e.g. `http://host.docker.internal:11434/v1`) and ensure the daemon listens on an interface reachable from Docker. For a separate GPU server, use its private/restricted HTTPS endpoint. The Compose stack does not start Ollama, use GPU resources or download models.
+Inside containers, `localhost` is the container itself. To use Ollama on the host, configure a host-reachable endpoint such as `http://host.docker.internal:11434/v1` and ensure the daemon listens on a reachable interface. Compose does not start Ollama, use GPU resources, or download models.

@@ -112,6 +112,13 @@ class OllamaProvider:
             content = None
         if not isinstance(content, str) or not content.strip():
             raise ProviderError(self.name, ErrorCategory.MALFORMED_RESPONSE)
+        usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+        input_tokens = _optional_token_count(
+            usage.get("prompt_tokens", payload.get("prompt_eval_count"))
+        )
+        output_tokens = _optional_token_count(
+            usage.get("completion_tokens", payload.get("eval_count"))
+        )
         return LLMResponse(
             content=content,
             provider=self.name,
@@ -119,6 +126,8 @@ class OllamaProvider:
             duration_ms=(time.perf_counter() - started) * 1000,
             fallback_used=False,
             request_id=request.request_id,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
         )
 
     async def check_connection(self) -> None:
@@ -158,3 +167,11 @@ class OllamaProvider:
         else:
             category = ErrorCategory.INVALID_REQUEST
         raise ProviderError(self.name, category)
+
+
+def _optional_token_count(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and value >= 0:
+        return value
+    return None

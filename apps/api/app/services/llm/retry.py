@@ -81,6 +81,8 @@ class LLMRouter:
                 fallback_used=True,
                 request_id=request.request_id,
                 structured_output=result.structured_output,
+                input_tokens=result.input_tokens,
+                output_tokens=result.output_tokens,
             )
 
     async def _generate_with_retries(
@@ -106,6 +108,8 @@ class LLMRouter:
                     fallback_used=fallback_used,
                     request_id=request.request_id,
                     structured_output=structured_output,
+                    input_tokens=response.input_tokens,
+                    output_tokens=response.output_tokens,
                 )
                 await self._record_attempt(
                     request=request,
@@ -115,6 +119,8 @@ class LLMRouter:
                     duration_ms=response.duration_ms,
                     error_category=None,
                     created_at=started,
+                    input_tokens=response.input_tokens,
+                    output_tokens=response.output_tokens,
                 )
                 return response
             except ProviderError as provider_error:
@@ -189,6 +195,8 @@ class LLMRouter:
         duration_ms: float,
         error_category: str | None,
         created_at: datetime,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
     ) -> None:
         if self.attempt_recorder is None:
             return
@@ -204,6 +212,8 @@ class LLMRouter:
                 error_category=error_category,
                 created_at=created_at,
                 completed_at=datetime.now(UTC),
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
             )
         except (
             Exception

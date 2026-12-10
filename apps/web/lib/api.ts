@@ -1,10 +1,34 @@
 import type {
   ActivityResponse,
   ApiErrorPayload,
+  Competitor,
+  CompetitorAnalysis,
+  CompetitorList,
+  CompetitorVideosPage,
+  ConnectorStatusResponse,
+  DiscoveryRun,
+  DiscoveryRunDetail,
+  DiscoveryRunList,
+  DiscoveryRunRequest,
+  IntelligenceSource,
+  NicheConfiguration,
+  NicheConfigurationUpdate,
+  OpportunityDetail,
+  OpportunityList,
+  Proposal,
+  ProposalList,
   ProviderName,
   ProviderTestResult,
   ProvidersResponse,
+  Schedule,
+  ScoringConfiguration,
+  SourceList,
   SystemOverview,
+  TaxonomyCategory,
+  TaxonomyCategoryInput,
+  TaxonomyList,
+  TrendList,
+  UsageSummary,
   WorkflowResult,
 } from "@/lib/types";
 
@@ -42,7 +66,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!response.ok) {
     const parsed = (payload && typeof payload === "object" ? payload : {}) as ApiErrorPayload;
-    const message = parsed.error?.message ?? parsed.error_message ?? parsed.message ?? "The backend request could not be completed.";
+    const detailMessage = typeof parsed.detail === "string" ? parsed.detail : parsed.detail?.message;
+    const message = parsed.error?.message ?? detailMessage ?? parsed.error_message ?? parsed.message ?? "The backend request could not be completed.";
     throw new ApiError(message, response.status, parsed);
   }
   return payload as T;
@@ -78,4 +103,235 @@ export function executeFoundationWorkflow(task: string): Promise<WorkflowResult>
     headers: { "Idempotency-Key": createIdempotencyKey() },
     body: JSON.stringify({ task }),
   });
+}
+
+type QueryValue = string | number | boolean | null | undefined;
+
+function queryString(values: Record<string, QueryValue>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== null && value !== undefined && value !== "") query.set(key, String(value));
+  }
+  const encoded = query.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+function mutate<T>(
+  path: string,
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  body?: unknown,
+): Promise<T> {
+  return request<T>(path, {
+    method,
+    headers: { "Idempotency-Key": createIdempotencyKey() },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+export function getIntelligenceStatus(): Promise<ConnectorStatusResponse> {
+  return request("/api/v1/intelligence/status");
+}
+
+export function getUsageSummary(days = 30): Promise<UsageSummary> {
+  return request(`/api/v1/intelligence/usage${queryString({ days })}`);
+}
+
+export function getTaxonomy(): Promise<TaxonomyList> {
+  return request("/api/v1/intelligence/taxonomy");
+}
+
+export function createTaxonomyCategory(payload: TaxonomyCategoryInput): Promise<TaxonomyCategory> {
+  return mutate("/api/v1/intelligence/taxonomy", "POST", payload);
+}
+
+export function updateTaxonomyCategory(
+  slug: string,
+  payload: TaxonomyCategoryInput,
+): Promise<TaxonomyCategory> {
+  return mutate(`/api/v1/intelligence/taxonomy/${encodeURIComponent(slug)}`, "PUT", payload);
+}
+
+export function deleteTaxonomyCategory(slug: string): Promise<void> {
+  return mutate(`/api/v1/intelligence/taxonomy/${encodeURIComponent(slug)}`, "DELETE");
+}
+
+export function getNicheConfiguration(): Promise<NicheConfiguration> {
+  return request("/api/v1/intelligence/niche");
+}
+
+export function updateNicheConfiguration(
+  payload: NicheConfigurationUpdate,
+): Promise<NicheConfiguration> {
+  return mutate("/api/v1/intelligence/niche", "PUT", payload);
+}
+
+export function getScoringConfiguration(): Promise<ScoringConfiguration> {
+  return request("/api/v1/intelligence/scoring");
+}
+
+export function updateScoringConfiguration(payload: {
+  weights: Record<string, number>;
+  min_data_completeness: number;
+}): Promise<ScoringConfiguration> {
+  return mutate("/api/v1/intelligence/scoring", "PUT", payload);
+}
+
+export function getSchedules(): Promise<Schedule[]> {
+  return request("/api/v1/intelligence/schedules");
+}
+
+export function updateSchedule(
+  scheduleType: string,
+  payload: Pick<Schedule, "enabled" | "paused" | "interval_seconds" | "config">,
+): Promise<Schedule> {
+  return mutate(
+    `/api/v1/intelligence/schedules/${encodeURIComponent(scheduleType)}`,
+    "PUT",
+    payload,
+  );
+}
+
+export function listSources(options: {
+  limit?: number;
+  offset?: number;
+  manualOnly?: boolean;
+} = {}): Promise<SourceList> {
+  return request(
+    `/api/v1/intelligence/sources${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+      manual_only: options.manualOnly,
+    })}`,
+  );
+}
+
+export function createManualLead(payload: import("@/lib/types").ManualTopicInput): Promise<IntelligenceSource> {
+  return mutate("/api/v1/intelligence/sources/leads", "POST", payload);
+}
+
+export function listOpportunities(options: {
+  limit?: number;
+  offset?: number;
+  categorySlug?: string;
+  rankingEligibleOnly?: boolean;
+  runId?: string;
+} = {}): Promise<OpportunityList> {
+  return request(
+    `/api/v1/intelligence/opportunities${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+      category_slug: options.categorySlug,
+      ranking_eligible_only: options.rankingEligibleOnly,
+      run_id: options.runId,
+    })}`,
+  );
+}
+
+export function getOpportunity(candidateId: string): Promise<OpportunityDetail> {
+  return request(`/api/v1/intelligence/opportunities/${encodeURIComponent(candidateId)}`);
+}
+
+export function listTrends(options: {
+  limit?: number;
+  offset?: number;
+  categorySlug?: string;
+} = {}): Promise<TrendList> {
+  return request(
+    `/api/v1/intelligence/trends${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+      category_slug: options.categorySlug,
+    })}`,
+  );
+}
+
+export function enqueueDiscovery(payload: DiscoveryRunRequest): Promise<DiscoveryRun> {
+  return mutate("/api/v1/intelligence/discovery/runs", "POST", payload);
+}
+
+export function listDiscoveryRuns(options: { limit?: number; offset?: number } = {}): Promise<DiscoveryRunList> {
+  return request(
+    `/api/v1/intelligence/discovery/runs${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+    })}`,
+  );
+}
+
+export function getDiscoveryRun(runId: string): Promise<DiscoveryRunDetail> {
+  return request(`/api/v1/intelligence/discovery/runs/${encodeURIComponent(runId)}`);
+}
+
+export function cancelDiscoveryRun(runId: string): Promise<DiscoveryRun> {
+  return mutate(`/api/v1/intelligence/discovery/runs/${encodeURIComponent(runId)}/cancel`, "POST");
+}
+
+export function listCompetitors(options: { limit?: number; offset?: number } = {}): Promise<CompetitorList> {
+  return request(
+    `/api/v1/intelligence/competitors${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+    })}`,
+  );
+}
+
+export function createCompetitor(payload: {
+  channel_url: string;
+  name?: string;
+  category?: string;
+  category_slugs?: string[];
+  priority?: boolean;
+}): Promise<Competitor> {
+  return mutate("/api/v1/intelligence/competitors", "POST", payload);
+}
+
+export function refreshCompetitor(competitorId: string): Promise<Competitor> {
+  return mutate(
+    `/api/v1/intelligence/competitors/${encodeURIComponent(competitorId)}/refresh`,
+    "POST",
+  );
+}
+
+export function listCompetitorVideos(
+  competitorId: string,
+  options: { limit?: number; offset?: number } = {},
+): Promise<CompetitorVideosPage> {
+  return request(
+    `/api/v1/intelligence/competitors/${encodeURIComponent(competitorId)}/videos${queryString({
+      limit: options.limit ?? 30,
+      offset: options.offset ?? 0,
+    })}`,
+  );
+}
+
+export function getCompetitorAnalysis(competitorId: string): Promise<CompetitorAnalysis> {
+  return request(`/api/v1/intelligence/competitors/${encodeURIComponent(competitorId)}/analysis`);
+}
+
+export function listProposals(options: {
+  limit?: number;
+  offset?: number;
+  status?: string;
+} = {}): Promise<ProposalList> {
+  return request(
+    `/api/v1/intelligence/proposals${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+      status: options.status,
+    })}`,
+  );
+}
+
+export function generateProposals(payload: {
+  candidate_id?: string | null;
+  limit?: number;
+} = {}): Promise<ProposalList> {
+  return mutate("/api/v1/intelligence/proposals/generate", "POST", payload);
+}
+
+export function updateProposal(
+  proposalId: string,
+  payload: { status?: string | null; notes?: string | null; revised_angle?: string | null },
+): Promise<Proposal> {
+  return mutate(`/api/v1/intelligence/proposals/${encodeURIComponent(proposalId)}`, "PATCH", payload);
 }

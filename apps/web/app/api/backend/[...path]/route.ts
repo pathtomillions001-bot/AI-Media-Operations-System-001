@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isDashboardSessionValid, SESSION_COOKIE_NAME } from "@/lib/auth";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
@@ -82,3 +83,6 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<Respo
 
 export const GET = proxy;
 export const POST = proxy;
+export const PUT = proxy;
+export const PATCH = proxy;
+export const DELETE = proxy;

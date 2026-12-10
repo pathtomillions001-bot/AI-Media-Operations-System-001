@@ -105,6 +105,8 @@ class ProviderMonitoringService:
             error_category=error_category,
             created_at=created_at,
             completed_at=completed_at,
+            input_tokens=response.input_tokens if success else None,
+            output_tokens=response.output_tokens if success else None,
         )
         await self.activity.record_audit_event(
             event_type="provider.test",

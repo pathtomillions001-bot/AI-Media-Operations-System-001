@@ -12,11 +12,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
-from app.api.routes import health, orchestration, providers, system
+from app.api.routes import health, intelligence, orchestration, providers, system
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.security import error_payload, is_admin_request_authorized, unauthorized_response
 from app.database.engine import Database
+from app.intelligence.service import IntelligenceService
 from app.orchestration.foundation import FoundationWorkflow
 from app.services.activity import ActivityService
 from app.services.idempotency import IdempotencyGuard
@@ -38,7 +39,12 @@ def create_app(
     configure_logging(runtime_settings.log_level)
 
     owns_database = database is None
-    db = database or Database(runtime_settings.database_url)
+    db = database or Database(
+        runtime_settings.database_url,
+        pool_size=runtime_settings.database_pool_size,
+        max_overflow=runtime_settings.database_max_overflow,
+        pool_timeout=runtime_settings.database_pool_timeout_seconds,
+    )
     owns_redis = redis_client is None
     redis = redis_client or Redis.from_url(
         runtime_settings.redis_url,
@@ -58,12 +64,19 @@ def create_app(
     )
     provider_monitor = ProviderMonitoringService(registry, activity_service)
     foundation_workflow = FoundationWorkflow(llm_router, activity_service)
+    intelligence_service = IntelligenceService(
+        db,
+        runtime_settings,
+        redis_client=redis,
+        llm_router=llm_router,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         try:
             yield
         finally:
+            await intelligence_service.close()
             if owns_registry:
                 await registry.close()
             if owns_redis:
@@ -74,7 +87,9 @@ def create_app(
     app = FastAPI(
         title=runtime_settings.app_name,
         version=runtime_settings.app_version,
-        description="Phase 1 system foundation and AI provider operations API.",
+        description=(
+            "AI documentary system foundation and Phase 2 research intelligence operations API."
+        ),
         docs_url=None if runtime_settings.is_production else "/docs",
         redoc_url=None if runtime_settings.is_production else "/redoc",
         openapi_url=None if runtime_settings.is_production else "/openapi.json",
@@ -87,6 +102,7 @@ def create_app(
     app.state.provider_monitor = provider_monitor
     app.state.llm_router = llm_router
     app.state.foundation_workflow = foundation_workflow
+    app.state.intelligence_service = intelligence_service
     app.state.idempotency_guard = IdempotencyGuard()
     app.state.started_at = time.monotonic()
 
@@ -94,7 +110,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=runtime_settings.cors_origin_list,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Idempotency-Key", "X-Admin-Token", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
         max_age=600,
@@ -217,6 +233,7 @@ def create_app(
     api_router.include_router(system.router)
     api_router.include_router(providers.router)
     api_router.include_router(orchestration.router)
+    api_router.include_router(intelligence.router)
     app.include_router(health.router)
     app.include_router(api_router)
     return app

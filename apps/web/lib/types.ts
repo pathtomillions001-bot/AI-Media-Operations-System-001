@@ -100,8 +100,418 @@ export interface WorkflowResult {
 
 export interface ApiErrorPayload {
   error?: { code?: string; message?: string; request_id?: string };
+  detail?: { code?: string; message?: string } | string;
   status?: "success" | "failed";
   message?: string;
   error_message?: string | null;
   error_category?: string | null;
+}
+
+export interface IntelligenceSource {
+  id: string;
+  title: string;
+  original_url: string | null;
+  publisher: string;
+  author: string | null;
+  publication_date: string | null;
+  event_date: string | null;
+  retrieved_at: string;
+  source_type: string;
+  platform: string;
+  provider: string;
+  excerpt: string | null;
+  content_identifier: string | null;
+  reliability_assessment: string;
+  availability_status: string;
+  is_manual: boolean;
+  retention_expires_at: string | null;
+}
+
+export interface DimensionScore {
+  weight: number;
+  value: number | null;
+  basis: "observed" | "estimated" | "unknown";
+  reason: string;
+  evidence_ids: string[];
+  data_points: number;
+}
+
+export interface SourceList {
+  items: IntelligenceSource[];
+  count: number;
+}
+
+export interface Opportunity {
+  id: string;
+  run_id: string;
+  cluster_id: string;
+  working_title: string;
+  category_slug: string | null;
+  subcategory: string | null;
+  related_subjects: string[];
+  trend_types: string[];
+  story_angle: string | null;
+  rationale: string | null;
+  evergreen_potential: number | null;
+  event_date: string | null;
+  timeliness: string;
+  qualitative_interest: string;
+  momentum_status: string;
+  trend_metrics: Record<string, unknown>;
+  evidence_count: number;
+  discovered_at: string;
+  score: number | null;
+  scoring_version: string | null;
+  methodology_version: string | null;
+  confidence: string;
+  data_completeness: number;
+  ranking_eligible: boolean;
+  dimensions: Record<string, DimensionScore>;
+}
+
+export interface OpportunityDetail extends Opportunity {
+  sources: IntelligenceSource[];
+  duplicate_cluster: {
+    id: string;
+    label: string;
+    related_subjects: string[];
+    candidate_count: number;
+  };
+  run_status: string;
+}
+
+export interface OpportunityList {
+  items: Opportunity[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface TaxonomyCategory {
+  id: string;
+  slug: string;
+  name: string;
+  category_type: "main" | "subcategory";
+  parent_slug: string | null;
+  description: string;
+  keywords: string[];
+  evergreen_potential: number | null;
+  emerging: boolean;
+  enabled: boolean;
+}
+
+export interface TaxonomyList {
+  items: TaxonomyCategory[];
+  count: number;
+}
+
+export interface NicheConfiguration {
+  target_audience: string;
+  target_regions: string[];
+  discovery_windows_days: number[];
+  discovery_batch_size: number;
+  min_data_completeness: number;
+  source_retention_days: number;
+  youtube_retention_days: number;
+  categories: TaxonomyCategory[];
+  updated_at: string;
+}
+
+export type NicheConfigurationUpdate = Omit<NicheConfiguration, "categories" | "updated_at">;
+
+export interface ScoringConfiguration {
+  weights: Record<string, number>;
+  min_data_completeness: number;
+  version: number;
+  methodology_version: string;
+  updated_at: string;
+  default_weights: Record<string, number>;
+}
+
+export interface TaxonomyCategoryInput {
+  slug: string;
+  name: string;
+  category_type: "main" | "subcategory";
+  parent_slug: string | null;
+  description: string;
+  keywords: string[];
+  evergreen_potential: number | null;
+  emerging: boolean;
+  enabled: boolean;
+}
+
+export interface DiscoveryRun {
+  id: string;
+  status: string;
+  triggered_by: string;
+  current_node: string | null;
+  progress: number;
+  stage_status: Record<string, string>;
+  sources_collected: number;
+  opportunities_found: number;
+  error_count: number;
+  error_summary: Record<string, unknown>;
+  attempt_count: number;
+  max_attempts: number;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface DiscoveryRunList {
+  items: DiscoveryRun[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface DiscoveryRunDetail {
+  run: DiscoveryRun;
+  state: Record<string, unknown>;
+}
+
+export interface ManualTopicInput {
+  title: string;
+  category_slug?: string | null;
+  subcategory?: string | null;
+  angle?: string | null;
+  source_url?: string | null;
+  publisher?: string | null;
+  excerpt?: string;
+  publication_date?: string | null;
+  event_date?: string | null;
+}
+
+export interface DiscoveryRunRequest {
+  manual_topics?: ManualTopicInput[];
+  explicit_queries?: string[];
+  include_youtube_signals?: boolean;
+  include_competitor_analysis?: boolean;
+  include_proposals?: boolean;
+  max_results_per_query?: number | null;
+}
+
+export interface TrendItem {
+  topic: Opportunity;
+  sources: IntelligenceSource[];
+}
+
+export interface TrendList {
+  items: TrendItem[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface Competitor {
+  id: string;
+  platform: string;
+  external_id: string | null;
+  channel_url: string;
+  handle: string | null;
+  name: string;
+  description: string | null;
+  thumbnail_url: string | null;
+  category: string;
+  category_slugs: string[];
+  priority: boolean;
+  enabled: boolean;
+  connector_status: string;
+  public_subscriber_count: number | null;
+  public_view_count: number | null;
+  public_video_count: number | null;
+  tracked_video_count: number;
+  last_published_at: string | null;
+  last_refreshed_at: string | null;
+  last_refresh_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompetitorList {
+  items: Competitor[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CompetitorVideo {
+  id: string;
+  platform: string;
+  external_video_id: string;
+  title: string;
+  description_excerpt: string | null;
+  published_at: string | null;
+  duration_seconds: number | null;
+  view_count: number | null;
+  like_count: number | null;
+  comment_count: number | null;
+  thumbnail_url: string | null;
+  category_id: string | null;
+  video_url: string;
+  public_metrics_available: string[];
+  retrieved_at: string;
+  expires_at: string;
+  age_days: number | null;
+  views_per_day_estimate: number | null;
+}
+
+export interface CompetitorVideosPage {
+  items: CompetitorVideo[];
+  count: number;
+  limit: number;
+  offset: number;
+  tracked_total: number;
+}
+
+export interface CompetitorVideoSummary {
+  video_id: string;
+  title: string;
+  video_url: string;
+  published_at: string | null;
+  view_count: number | null;
+  like_count: number | null;
+  comment_count: number | null;
+  duration_seconds: number | null;
+  age_days: number | null;
+  views_per_day_estimate: number | null;
+  estimate_label: string;
+}
+
+export interface CompetitorAnalysis {
+  channel_id: string;
+  sample_size: number;
+  average_views: number | null;
+  median_views: number | null;
+  median_likes: number | null;
+  median_comments: number | null;
+  median_duration_seconds: number | null;
+  public_metrics_available: string[];
+  most_viewed_videos: CompetitorVideoSummary[];
+  recent_videos: CompetitorVideoSummary[];
+  repeated_subjects: string[];
+  title_patterns: string[];
+  coverage_gaps: string[];
+  differentiation_angles: string[];
+  limitations: string[];
+  last_refreshed_at: string | null;
+}
+
+export interface ProposalContent {
+  working_title?: string;
+  main_subject?: string;
+  category?: string;
+  subcategory?: string;
+  central_question?: string;
+  core_premise?: string;
+  recommended_angle?: string;
+  why_it_deserves_attention?: string;
+  intended_audience?: string;
+  audience_knowledge_assumptions?: string;
+  likely_viewer_interests?: string[];
+  audience_appeal?: string;
+  educational_value?: string;
+  opportunity_explanation?: string;
+  supporting_trend_signals?: string[];
+  competitor_observations?: string[];
+  content_gaps?: string[];
+  time_horizon?: string;
+  differentiation?: string;
+  title_concepts?: Array<{
+    title: string;
+    storytelling_promise: string;
+    curiosity_mechanism: string;
+    audience_appeal: string;
+    timing: string;
+  }>;
+  development?: {
+    format: string;
+    suggested_length: string;
+    storytelling_approach: string;
+    main_sections: string[];
+    historical_geopolitical_connections: string[];
+  };
+  research_plan?: {
+    questions_to_investigate: string[];
+    potential_primary_sources: string[];
+    potential_academic_sources: string[];
+    government_institutional_sources: string[];
+    historical_archives: string[];
+    disputed_points: string[];
+    caution_claims: string[];
+    evidence_ids: string[];
+  };
+  evidence_ids?: string[];
+  assumptions?: string[];
+  risks?: string[];
+  final_recommendation?: string;
+}
+
+export interface Proposal {
+  id: string;
+  candidate_id: string;
+  run_id: string;
+  working_title: string;
+  status: "draft" | "saved" | "approved" | "rejected" | string;
+  content: ProposalContent & Record<string, unknown>;
+  generation_method: string;
+  opportunity_score: number | null;
+  confidence: string;
+  notes: string | null;
+  sources: IntelligenceSource[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProposalList {
+  items: Proposal[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface Schedule {
+  id: string;
+  schedule_type: "discovery" | "competitor_refresh" | string;
+  enabled: boolean;
+  paused: boolean;
+  interval_seconds: number;
+  min_interval_seconds: number;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_run_id: string | null;
+  config: Record<string, unknown>;
+  updated_at: string;
+}
+
+export interface ConnectorStatusItem {
+  name: string;
+  platform: string;
+  status: string;
+  configured: boolean;
+  available_data: string[];
+  details: Record<string, unknown>;
+}
+
+export interface ConnectorStatusResponse {
+  items: ConnectorStatusItem[];
+  cache: Record<string, unknown>;
+  usage: Record<string, unknown>;
+  checked_at: string;
+}
+
+export interface UsageSummary {
+  window_days: number;
+  providers: Record<
+    string,
+    {
+      events: number;
+      requests: number;
+      quota_units_observed_or_configured: number | null;
+      input_tokens_observed: number;
+      output_tokens_observed: number;
+      cost: string;
+    }
+  >;
+  cost_status: string;
 }

@@ -1,53 +1,65 @@
 # Neuro Documentary AI
 
-A foundation for a responsible, high-quality AI documentary production system focused on history, geopolitics and world affairs. This repository currently implements **Phase 1 only**: application infrastructure, system dashboard, provider routing and a minimal LangGraph workflow. It does not research, write, generate or publish documentaries yet.
+A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phase 1 platform foundations and Phase 2 research intelligence are implemented.** The current scope supports evidence-aware discovery and planning; it does not generate finished scripts, media, or published documentaries.
 
-## Phase 1 capabilities
+## Current capabilities
 
-- Async FastAPI API with live/readiness checks, versioned operational endpoints and request IDs.
-- Next.js dashboard that reads actual API, PostgreSQL, Redis, provider and activity state; manual provider and workflow tests are interactive.
-- PostgreSQL models and an Alembic migration for workflow runs, privacy-aware AI request metadata and audit events.
-- Redis connectivity checks for future cache and task infrastructure.
-- A provider-neutral AI interface with the OpenAI Responses API as the default primary provider and Ollama's stateless OpenAI-compatible Chat Completions endpoint as the configurable fallback.
-- Bounded retries, explicit failure classification, schema-validated structured output and deterministic mocked tests.
-- An executable LangGraph foundation workflow. Graph state itself is in-memory in this phase; successful runs and operational metadata are persisted separately.
-- Local Docker Compose services and separate Railway-ready API/web container configurations.
+- Async FastAPI operations API with health checks, request IDs, protected routes, and an authenticated same-origin dashboard proxy.
+- Provider-neutral OpenAI/Ollama routing, bounded retries, explicit failure classification, schema-validated outputs, and manual provider/workflow tests.
+- Phase 2 intelligence console: Opportunity Radar, Competitor Observatory, Trend Explorer, Proposal Review, Discovery Runs, and Intelligence Settings.
+- Durable research discovery with PostgreSQL checkpoints/jobs, leases, bounded retries, cancellation, source provenance, retention, evidence-aware scores, and reviewable proposals.
+- Optional Tavily web search, official YouTube Data API v3 public metadata, embeddings, and manual research inputs. Meta/TikTok stay disabled until eligible authorization is confirmed.
+- Separate long-running intelligence worker; migrations managed by Alembic.
+- Docker Compose development stack and Railway service configurations for the web, API, and worker, alongside Railway PostgreSQL/Redis services.
 
-No OpenAI key or running Ollama service is needed to start the API or execute the automated test suite. Live provider tests require the configured provider credentials/service. Real PostgreSQL, Redis and Docker integration require Docker Engine because these services are not installed in this workspace.
+**Not included:** documentary script production, fact-check editorial workflows, media generation/editing, publishing, or growth analytics. Phase 2 scores and proposals are decision support, not verified truth or platform-wide audience estimates.
+
+## Railway-first deployment
+
+```text
+Browser → Railway Web (Next.js dashboard + signed-session BFF)
+              → Railway private API (FastAPI)
+                   ├─ Railway PostgreSQL
+                   ├─ Railway Redis
+                   └─ Railway intelligence-worker
+```
+
+For the current application, Railway can host all first-party web/API/worker services and the PostgreSQL/Redis services they need; **Vercel and Supabase are not required**. Keep the API private when only the Railway web service calls it. The web proxy keeps the admin token server-side. OpenAI/Ollama, Tavily, and YouTube remain optional external provider integrations. Phase 3 media-file storage is not implemented; choose its persistence/backup/delivery design when those requirements are defined.
+
+See [Railway-first deployment](docs/DEPLOYMENT_GUIDE.md) and the [Railway service setup](docs/RAILWAY_DEPLOYMENT.md). Optional [Vercel](docs/VERCEL_DEPLOYMENT.md) and [Supabase](docs/SUPABASE_DEPLOYMENT.md) guides/configs are retained if you later prefer separate platforms. No live deployment or credentialed provider call has been made from this workspace.
 
 ## Technology
 
-- Python 3.11+ (container image: Python 3.12), FastAPI, Pydantic Settings, SQLAlchemy async, Alembic, PostgreSQL, Redis, LangGraph.
-- Next.js 16, React 19 and TypeScript 5.9.
-- Docker Compose for local development; Railway configuration for separate API and web services.
+- Python 3.11+ (container: 3.12), FastAPI, Pydantic Settings, SQLAlchemy async/asyncpg, Alembic, PostgreSQL, Redis, LangGraph.
+- Next.js 16, React 19, TypeScript 5.9 (Node.js 22).
+- Railway for the default hosted services; Docker Compose for local development. Vercel and Supabase are optional alternatives.
 
-Direct dependencies are pinned in `apps/api/requirements.txt` and `apps/web/package.json`; resolved Python and npm lockfiles pin transitive dependencies.
+Direct dependencies and lockfiles are in `apps/api/requirements*.lock` and `apps/web/package-lock.json`.
 
 ## Project structure
 
 ```text
 apps/
   api/
-    app/
-      api/routes/       # versioned API and public health endpoints
-      core/             # settings, safe structured logs and admin protection
-      database/         # async engine/session lifecycle
-      models/           # workflow, AI request and audit tables
-      orchestration/    # LangGraph foundation workflow
-      schemas/          # validated API contracts
-      services/llm/      # provider interface, adapters, router and health registry
-      services/         # readiness and privacy-aware activity persistence
-    alembic/            # versioned migrations
-    tests/              # pytest suite (mocked providers, SQLite test DB)
+    app/api/routes/      # versioned operations, health and intelligence APIs
+    app/connectors/      # manual, Tavily, YouTube, embedding and optional-platform boundaries
+    app/core/            # settings, safe structured logs and admin protection
+    app/database/        # async engine/session lifecycle
+    app/intelligence/    # durable research workflow, scoring, service and worker
+    app/models/          # foundation and intelligence tables
+    app/services/        # activity, readiness and LLM provider routing
+    alembic/             # authoritative versioned schema migrations
+    tests/               # pytest suite with mocked providers and SQLite test DB
   web/
-    app/                # dashboard, login and server-side API proxy
-    components/         # responsive dashboard and access form
-    lib/                # types, backend API client and signed dashboard sessions
+    app/                 # dashboard, intelligence sections and same-origin proxy
+    components/          # system dashboard and intelligence console
+    lib/                 # typed API client and signed dashboard sessions
     tests/               # Vitest / Testing Library
-    Dockerfile
-infrastructure/railway/  # separate API and web Railway service configs
-docs/                   # setup, architecture, provider and operations guides
-scripts/verify.sh       # repeatable local quality gate
+    vercel.json          # optional Vercel build configuration
+    Dockerfile           # standalone Next.js container for Railway
+infrastructure/railway/  # separate API, worker and web service configurations
+docs/                   # architecture, setup, phase records and deployment guides
+scripts/verify.sh       # repeatable integrated quality gate
 docker-compose.yml
 .env.example
 ```
@@ -61,27 +73,26 @@ docker-compose.yml
    cp .env.example .env
    ```
 
-   The example values are development-only. Change them before using any shared or hosted environment.
-3. Start the complete local stack:
+   Values are development-only. Change them before using any shared or hosted environment.
+3. Start the stack:
 
    ```bash
    docker compose up --build
    ```
 
-   Compose starts PostgreSQL and Redis, waits for their health checks, runs `alembic upgrade head` as a one-shot migration service, then starts the API and web dashboard. It does not start or download an Ollama model.
-4. Open `http://localhost:3000`. The API is at `http://localhost:8000`; Swagger UI is available at `http://localhost:8000/docs` in development.
-5. Stop services with `Ctrl+C`, or run `docker compose down`. PostgreSQL data is kept in the named `postgres_data` volume; `docker compose down -v` removes that local database volume.
+   Compose starts PostgreSQL and Redis, waits for health checks, runs the Alembic migration service, then starts the API, intelligence worker, and web dashboard. It does not download an Ollama model.
+4. Open `http://localhost:3000`; the API is at `http://localhost:8000`. Development Swagger is at `http://localhost:8000/docs`.
+5. Stop with `Ctrl+C` or `docker compose down`. PostgreSQL data is kept in the named `postgres_data` volume; `docker compose down -v` removes it.
 
-The API image exposes `/health/live`; `/health/ready` returns `503` until both PostgreSQL and Redis respond. These public health checks intentionally return only a minimal status. Operational `/api/v1/*` routes require the `X-Admin-Token` header when `ADMIN_API_TOKEN` is configured. The Next.js server-side proxy attaches the token without exposing it to browser JavaScript.
+The API's `/health/ready` requires PostgreSQL and Redis. `/api/v1/*` operational routes require `X-Admin-Token`; the Next.js server-side proxy attaches it without exposing it to browser JavaScript.
 
 ## Run services without Docker
 
-You need a reachable PostgreSQL database and Redis instance. From the repository root:
+You need a reachable PostgreSQL database and Redis. From the repository root:
 
 ```bash
 cp .env.example .env
-# Edit DATABASE_URL to a local/reachable PostgreSQL host and REDIS_URL to your Redis URL.
-
+# Configure DATABASE_URL and REDIS_URL for reachable local services.
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r apps/api/requirements-dev.lock
@@ -94,71 +105,37 @@ In another terminal:
 ```bash
 cd apps/web
 cp .env.example .env.local
-# Verify ADMIN_API_TOKEN matches the value in the root .env file.
 npm ci
 npm run dev -- --hostname 0.0.0.0 --port 3000
 ```
 
-When running the web app directly on the host, its server-only `BACKEND_API_URL` defaults to `http://127.0.0.1:8000`; the browser itself uses only same-origin `/api/backend/*` requests. For Compose, `BACKEND_API_URL=http://api:8000` is set inside the web container.
+For direct host development the proxy defaults to `http://127.0.0.1:8000`. Browser requests still use the same-origin `/api/backend/*` path.
 
 ## Environment and providers
 
-See [Environment setup](docs/ENVIRONMENT_SETUP.md) for every setting and [AI provider setup](docs/AI_PROVIDER_SETUP.md) for credentials, endpoints and test behavior.
+See [Environment setup](docs/ENVIRONMENT_SETUP.md) for variables and [AI provider setup](docs/AI_PROVIDER_SETUP.md) for credentials, endpoints, and test behavior. Provider credentials are optional for startup and automated tests. Live provider/connector tests may call paid services and should be run manually with authorized credentials.
 
-Key variables:
+## Migrations and checks
 
-- `DATABASE_URL`, `REDIS_URL`
-- `ADMIN_API_TOKEN` — at least 32 characters in production; shared by API and server-only web proxy.
-- `LLM_PRIMARY_PROVIDER=openai`, `LLM_FALLBACK_PROVIDER=ollama`, `LLM_FALLBACK_ENABLED=true`
-- `OPENAI_API_KEY`, `OPENAI_MODEL`, optional `OPENAI_BASE_URL`
-- `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, optional `OLLAMA_API_KEY`
-- `LLM_REQUEST_TIMEOUT`, `LLM_MAX_RETRIES`, `LLM_RETRY_BACKOFF_SECONDS`
-- In production, also set `DASHBOARD_ACCESS_PASSWORD` and a random `SESSION_SECRET` of at least 32 characters for the web dashboard's signed, HTTP-only session cookie.
-
-Empty provider credentials/models mean “not configured”; the application does not make an AI request at startup. Models are not downloaded automatically.
-
-## Migrations
-
-Development Compose runs the explicit Alembic migration service before the API starts. For a manually managed database, apply migrations from the repository root:
+Alembic is the sole schema history. Apply migrations from repository root:
 
 ```bash
 python -m alembic -c apps/api/alembic.ini upgrade head
 ```
 
-Do not create or recreate production tables from application startup. Railway's API service config uses a pre-deploy Alembic command; see [Railway deployment preparation](docs/RAILWAY_DEPLOYMENT.md).
+Do not create production tables from application startup or create a second migration history for the same app tables. Railway's API service runs `alembic upgrade head` before deployment; confirm migrations before starting the worker.
 
-## Run tests and quality checks
+Run the integrated quality gate after installing both dependency sets:
 
 ```bash
-# Backend: deterministic, no paid provider calls; SQLite for DB integration tests and a fake Redis client
-.venv/bin/pytest -q
-.venv/bin/ruff check apps/api/app apps/api/tests
-.venv/bin/ruff format --check apps/api/app apps/api/tests
-.venv/bin/mypy apps/api/app
-
-# Frontend
-cd apps/web
-npm ci
-npm test
-npm run typecheck
-npm run lint
-npm run build
+./scripts/verify.sh
 ```
 
-Or run `scripts/verify.sh` after installing both dependency sets. The ordinary test suite mocks provider calls. It does not claim that OpenAI/Ollama are reachable, and it does not substitute SQLite/fake Redis tests for a live PostgreSQL/Redis/Docker check.
+The suite uses deterministic mocks, SQLite, and fake Redis where appropriate. It does not substitute for live PostgreSQL, Redis, Docker, or external provider verification.
 
-## Test providers and LangGraph
+## Scope and implementation records
 
-With the stack running and `.env` configured:
-
-- Use the dashboard's **Send test request** action or `POST /api/v1/providers/test/openai` / `POST /api/v1/providers/test/ollama` with `X-Admin-Token: $ADMIN_API_TOKEN`. Each action performs a small live generation request; provider status is not inferred from configuration alone.
-- Use the dashboard's **Run foundation test** action or `POST /api/v1/orchestration/test` with a JSON body such as `{"task":"Return a short test acknowledgement."}` and the admin header.
-- `GET /api/v1/providers` and `GET /api/v1/system/overview` show configuration and last known operational state; neither triggers AI calls.
-
-The UI identifies the other navigation destinations as later-phase modules; they are not active features.
-
-## Railway preparation
-
-Deploy `apps/api/Dockerfile` and `apps/web/Dockerfile` as separate Railway services using the configs in `infrastructure/railway/`. Provision Railway PostgreSQL and Redis, configure private service networking, set the required environment variables, and keep operational routes behind the admin token. Use S3-compatible object storage for future media; the containers' writable filesystem is ephemeral and is not suitable for video assets. No live deployment has been performed from this repository.
-
-See [Architecture](docs/ARCHITECTURE.md), [Phase 1 implementation record](docs/PHASE_1_IMPLEMENTATION.md), and [Troubleshooting](docs/TROUBLESHOOTING.md) for implementation decisions and limitations.
+- [Phase 1 foundation](docs/PHASE_1_IMPLEMENTATION.md)
+- [Phase 2 intelligence implementation](docs/PHASE_2_IMPLEMENTATION.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)

@@ -32,6 +32,7 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -53,16 +54,20 @@ import type {
 } from "@/lib/types";
 
 const navigation = [
-  { name: "Dashboard", icon: Gauge, current: true },
-  { name: "Opportunity Radar", icon: Search },
-  { name: "Content Planner", icon: CalendarDays },
-  { name: "Research Studio", icon: Globe2 },
-  { name: "Production Studio", icon: Film },
-  { name: "Thumbnail Studio", icon: WandSparkles },
-  { name: "Publishing Calendar", icon: CalendarDays },
-  { name: "Growth Analytics", icon: BarChart3 },
-  { name: "Agent Management", icon: Users },
-  { name: "System Settings", icon: Settings2 },
+  { name: "Dashboard", icon: Gauge, href: "/", current: true },
+  { name: "Opportunity Radar", icon: Search, href: "/intelligence/opportunities", current: false },
+  { name: "Competitor Observatory", icon: Users, href: "/intelligence/competitors", current: false },
+  { name: "Trend Explorer", icon: BarChart3, href: "/intelligence/trends", current: false },
+  { name: "Proposal Review", icon: BadgeCheck, href: "/intelligence/proposals", current: false },
+  { name: "Discovery Runs", icon: Activity, href: "/intelligence/runs", current: false },
+  { name: "Intelligence Settings", icon: Settings2, href: "/intelligence/settings", current: false },
+  { name: "Content Planner", icon: CalendarDays, href: null, current: false },
+  { name: "Research Studio", icon: Globe2, href: null, current: false },
+  { name: "Production Studio", icon: Film, href: null, current: false },
+  { name: "Thumbnail Studio", icon: WandSparkles, href: null, current: false },
+  { name: "Publishing Calendar", icon: CalendarDays, href: null, current: false },
+  { name: "Growth Analytics", icon: BarChart3, href: null, current: false },
+  { name: "Agent Management", icon: Users, href: null, current: false },
 ];
 
 type RequestState<T> = { data: T | null; error: string | null };
@@ -352,10 +357,16 @@ export default function Dashboard() {
         <nav aria-label="Main navigation" className="main-navigation">
           {navigation.map((item) => {
             const Icon = item.icon;
-            return item.current ? (
-              <a aria-current="page" className="nav-link nav-link-current" href="#overview" key={item.name}>
-                <Icon size={17} strokeWidth={1.8} /><span>{item.name}</span><span className="nav-active-line" />
-              </a>
+            return item.href ? (
+              <Link
+                aria-current={item.current ? "page" : undefined}
+                className={`nav-link ${item.current ? "nav-link-current" : ""}`}
+                href={item.href}
+                key={item.name}
+              >
+                <Icon size={17} strokeWidth={1.8} /><span>{item.name}</span>
+                {item.current ? <span className="nav-active-line" /> : null}
+              </Link>
             ) : (
               <button className="nav-link nav-link-disabled" disabled key={item.name} title="Planned for a future phase">
                 <Icon size={17} strokeWidth={1.7} /><span>{item.name}</span><span className="planned-mark">LATER</span>
@@ -364,8 +375,8 @@ export default function Dashboard() {
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="phase-mark"><span className="phase-dot" /><span>PHASE 01 · FOUNDATION</span></div>
-          <div className="sidebar-version">{overview ? `v${overview.version}` : "System foundation"}</div>
+          <div className="phase-mark"><span className="phase-dot" /><span>PHASE 02 · INTELLIGENCE</span></div>
+          <div className="sidebar-version">{overview ? `v${overview.version}` : "Intelligence ops"}</div>
         </div>
       </aside>
 
@@ -385,7 +396,7 @@ export default function Dashboard() {
             <div>
               <p className="eyebrow">OPERATIONS CENTER <span className="eyebrow-rule" /></p>
               <h1>System overview</h1>
-              <p className="page-subtitle">A clear view of the documentary production foundation.</p>
+              <p className="page-subtitle">Monitor AI providers and research intelligence in one operational workspace.</p>
             </div>
             <div className={`platform-state ${status === "ready" ? "platform-ready" : status === "degraded" ? "platform-degraded" : "platform-unknown"}`} data-testid="platform-state">
               <StatusDot status={status === "ready" ? "ready" : status === "degraded" ? "unavailable" : null} />
@@ -400,7 +411,7 @@ export default function Dashboard() {
           <section className="overview-grid" aria-label="System component status">
             <ComponentCard title="Backend API" icon={Server} status={overview?.backend.status ?? null} detail={overview ? `Version ${overview.version} · ${Math.floor(overview.uptime_seconds)}s uptime` : dashboard.loading ? "Connecting to API" : "Waiting for system data"} />
             <ComponentCard title="PostgreSQL" icon={Database} status={overview?.database.status ?? null} detail={overview?.database.status === "available" ? "Connected · relational storage" : "Database connectivity check"} />
-            <ComponentCard title="Redis" icon={Layers3} status={overview?.redis.status ?? null} detail={overview?.redis.status === "available" ? "Connected · cache and queue foundation" : "Redis connectivity check"} />
+            <ComponentCard title="Redis" icon={Layers3} status={overview?.redis.status ?? null} detail={overview?.redis.status === "available" ? "Connected · cache available" : "Redis connectivity check"} />
           </section>
 
           <section className="panel provider-panel" aria-labelledby="provider-heading">
@@ -511,13 +522,13 @@ export default function Dashboard() {
             </section>
           </div>
 
-          <section className="phase-notice" aria-label="Phase one scope">
+          <section className="phase-notice" aria-label="Phase two scope">
             <div className="phase-notice-icon"><TerminalSquare size={18} /></div>
-            <div><strong>Foundation phase · production agents are not enabled</strong><span>Research, content planning, generation and publishing modules are intentionally not implemented in Phase 1.</span></div>
-            <span className="phase-tag">BUILDING BLOCKS <Sparkles size={13} /></span>
+            <div><strong>Research intelligence is enabled · editorial production remains gated</strong><span>Evidence-backed discovery, competitor watchlists, trend analysis and proposal review are available. Script production, media generation and publishing are not included in this phase.</span></div>
+            <span className="phase-tag">PHASE 2 <Sparkles size={13} /></span>
           </section>
 
-          <footer className="page-footer"><span>NEURO DOCUMENTARY AI</span><span>History · Geopolitics · World Affairs</span><span>System foundation</span></footer>
+          <footer className="page-footer"><span>NEURO DOCUMENTARY AI</span><span>History · Geopolitics · World Affairs</span><span>Research intelligence</span></footer>
         </div>
       </main>
     </div>

@@ -42,6 +42,8 @@ class ActivityService:
         error_category: str | None,
         created_at: datetime,
         completed_at: datetime | None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
     ) -> bool:
         try:
             async with self.database.session_factory() as session:
@@ -54,6 +56,8 @@ class ActivityService:
                         status=status,
                         fallback_used=fallback_used,
                         duration_ms=duration_ms,
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
                         error_category=error_category,
                         created_at=created_at,
                         completed_at=completed_at,

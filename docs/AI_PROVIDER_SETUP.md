@@ -33,3 +33,7 @@ curl -i -X POST http://localhost:8000/api/v1/providers/test/ollama \
 ```
 
 A live provider test is an actual external model request and may incur cost for OpenAI. Do not run it automatically in CI. Browser actions send an idempotency key; repeating the same key within five minutes returns `409` instead of dispatching another model request. Send a new key for a deliberate retry.
+
+## Phase 2 research agents
+
+The Niche Intelligence, Trend Discovery, Opportunity Scoring, Competitor Analysis, and Content Strategist agents use the same provider-neutral router. Source strings are treated as untrusted data. If no model is available, deterministic/evidence-rule fallbacks are used where supported; the interface reports unknown evidence rather than manufacturing metrics. Proposal drafting is a deliberate user action and may incur model usage. Never treat model-generated angles, source suggestions, or scores as verified facts or production instructions.

@@ -84,6 +84,7 @@ class OpenAIProvider:
         content = getattr(response, "output_text", None)
         if not isinstance(content, str) or not content.strip():
             raise ProviderError(self.name, ErrorCategory.MALFORMED_RESPONSE)
+        usage = getattr(response, "usage", None)
         return LLMResponse(
             content=content,
             provider=self.name,
@@ -91,6 +92,8 @@ class OpenAIProvider:
             duration_ms=(time.perf_counter() - started) * 1000,
             fallback_used=False,
             request_id=request.request_id,
+            input_tokens=_optional_token_count(getattr(usage, "input_tokens", None)),
+            output_tokens=_optional_token_count(getattr(usage, "output_tokens", None)),
         )
 
     async def check_connection(self) -> None:
@@ -130,3 +133,11 @@ class OpenAIProvider:
         if isinstance(error, httpx.TimeoutException):
             return ProviderError(self.name, ErrorCategory.TIMEOUT)
         return ProviderError(self.name, ErrorCategory.UNKNOWN, retryable=False)
+
+
+def _optional_token_count(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and value >= 0:
+        return value
+    return None

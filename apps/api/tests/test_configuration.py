@@ -20,6 +20,21 @@ def test_configuration_loads_provider_values_from_environment(monkeypatch) -> No
     assert "env-secret-value" not in repr(settings.openai_api_key)
 
 
+def test_supabase_connection_uri_maps_libpq_sslmode_for_asyncpg() -> None:
+    settings = Settings(
+        database_url=(
+            "postgresql://postgres.project:p%40ss@region.pooler.supabase.com:5432/postgres"
+            "?sslmode=require"
+        ),
+        _env_file=None,
+    )
+
+    assert settings.database_url == (
+        "postgresql+asyncpg://postgres.project:p%40ss@region.pooler.supabase.com:5432/postgres"
+        "?ssl=require"
+    )
+
+
 def test_missing_openai_credentials_are_a_safe_configuration_failure() -> None:
     provider = OpenAIProvider(
         api_key=SecretStr(""),
@@ -51,3 +66,5 @@ def test_retry_and_timeout_settings_have_bounded_ranges() -> None:
         Settings(llm_max_retries=6, _env_file=None)
     with pytest.raises(ValidationError):
         Settings(llm_request_timeout=0, _env_file=None)
+    with pytest.raises(ValidationError):
+        Settings(database_pool_size=0, _env_file=None)

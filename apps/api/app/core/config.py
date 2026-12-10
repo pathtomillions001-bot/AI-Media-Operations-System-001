@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +34,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://localhost:5432/documentary_ai"
     redis_url: str = "redis://localhost:6379/0"
+    database_pool_size: int = Field(default=5, ge=1, le=50)
+    database_max_overflow: int = Field(default=0, ge=0, le=50)
+    database_pool_timeout_seconds: float = Field(default=30, gt=0, le=300)
     database_connect_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     redis_connect_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
@@ -52,16 +57,90 @@ class Settings(BaseSettings):
 
     diagnostic_content_logging: bool = False
 
+    # Phase 2 external research connectors. Credentials are optional and never logged.
+    youtube_data_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    youtube_request_timeout_seconds: float = Field(default=15, gt=0, le=60)
+    youtube_max_pages_per_refresh: int = Field(default=3, ge=1, le=20)
+    youtube_cache_ttl_seconds: int = Field(default=1800, ge=0, le=86400)
+    youtube_data_retention_days: int = Field(default=29, ge=1, le=30)
+    youtube_daily_quota_limit: int | None = Field(default=None, ge=1)
+    youtube_quota_unit_costs_json: str = ""
+
+    web_search_provider: Literal["tavily", "none"] = "tavily"
+    tavily_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    tavily_request_timeout_seconds: float = Field(default=15, gt=0, le=60)
+    tavily_max_results: int = Field(default=5, ge=1, le=20)
+    tavily_cache_ttl_seconds: int = Field(default=1800, ge=0, le=86400)
+    discovery_max_queries: int = Field(default=8, ge=1, le=30)
+    discovery_max_signals: int = Field(default=80, ge=1, le=500)
+    source_retention_days: int = Field(default=29, ge=1, le=365)
+
+    intelligence_worker_enabled: bool = True
+    intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
+    intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)
+    intelligence_max_attempts: int = Field(default=2, ge=1, le=5)
+    intelligence_min_run_interval_seconds: int = Field(default=60, ge=1, le=86400)
+    intelligence_schedule_enabled: bool = False
+
+    meta_api_enabled: bool = False
+    meta_access_token: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    tiktok_research_enabled: bool = False
+    tiktok_research_approved: bool = False
+    tiktok_client_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    tiktok_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+
+    openai_embedding_model: str = ""
+
+    @field_validator("youtube_daily_quota_limit", mode="before")
+    @classmethod
+    def empty_daily_quota_limit_is_unset(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("youtube_quota_unit_costs_json")
+    @classmethod
+    def validate_youtube_quota_costs(cls, value: str) -> str:
+        if not value.strip():
+            return ""
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ValueError("YOUTUBE_QUOTA_UNIT_COSTS_JSON must be a JSON object.") from exc
+        if not isinstance(parsed, dict) or any(
+            not isinstance(key, str)
+            or not isinstance(units, int)
+            or isinstance(units, bool)
+            or units < 0
+            for key, units in parsed.items()
+        ):
+            raise ValueError("Quota mappings must map operation names to non-negative integers.")
+        return json.dumps(parsed, sort_keys=True)
+
     @field_validator("database_url", mode="before")
     @classmethod
     def normalize_database_url(cls, value: object) -> object:
         if not isinstance(value, str):
             return value
         if value.startswith("postgres://"):
-            return value.replace("postgres://", "postgresql+asyncpg://", 1)
-        if value.startswith("postgresql://"):
-            return value.replace("postgresql://", "postgresql+asyncpg://", 1)
-        return value
+            value = value.replace("postgres://", "postgresql+asyncpg://", 1)
+        elif value.startswith("postgresql://"):
+            value = value.replace("postgresql://", "postgresql+asyncpg://", 1)
+        if not value.startswith("postgresql+asyncpg://"):
+            return value
+
+        # Supabase and other hosted Postgres providers commonly supply libpq's
+        # sslmode=require query option. SQLAlchemy's asyncpg dialect forwards
+        # URL query options as keyword arguments, where asyncpg expects `ssl`.
+        parsed = urlsplit(value)
+        query = parse_qsl(parsed.query, keep_blank_values=True)
+        ssl_modes = [entry for entry in query if entry[0].lower() == "sslmode"]
+        if not ssl_modes:
+            return value
+        ssl_mode = next((mode for _, mode in ssl_modes if mode), "")
+        has_ssl = any(key.lower() == "ssl" for key, _ in query)
+        query = [(key, setting) for key, setting in query if key.lower() != "sslmode"]
+        if ssl_mode and not has_ssl:
+            query.append(("ssl", ssl_mode))
+        return urlunsplit(parsed._replace(query=urlencode(query)))
 
     @field_validator("cors_origins")
     @classmethod
@@ -82,6 +161,13 @@ class Settings(BaseSettings):
         if self.llm_fallback_provider == self.llm_primary_provider:
             raise ValueError("LLM_FALLBACK_PROVIDER must differ from LLM_PRIMARY_PROVIDER")
         return self
+
+    @property
+    def youtube_quota_unit_costs(self) -> dict[str, int]:
+        if not self.youtube_quota_unit_costs_json:
+            return {}
+        parsed = json.loads(self.youtube_quota_unit_costs_json)
+        return {str(key): int(value) for key, value in parsed.items()}
 
     @property
     def cors_origin_list(self) -> list[str]:

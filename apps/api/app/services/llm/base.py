@@ -36,6 +36,8 @@ class LLMResponse:
     request_id: uuid.UUID
     status: Literal["success"] = "success"
     structured_output: BaseModel | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class LLMProvider(Protocol):

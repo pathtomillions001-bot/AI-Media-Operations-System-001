@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Neuro Documentary AI · System overview",
-  description: "Foundation dashboard for a responsible AI documentary production system.",
+  title: "Neuro Documentary AI · Intelligence operations",
+  description: "Research intelligence console for evidence-aware documentary discovery and planning.",
   applicationName: "Neuro Documentary AI",
 };
 
