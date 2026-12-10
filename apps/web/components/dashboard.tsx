@@ -68,6 +68,7 @@ const navigation = [
   { name: "Script Studio", icon: BookOpen, href: "/intelligence/scripts", current: false },
   { name: "Visual Production Studio", icon: Film, href: "/intelligence/visuals", current: false },
   { name: "Audio Production Studio", icon: AudioLines, href: "/intelligence/audio", current: false },
+  { name: "Video Editing Studio", icon: Play, href: "/intelligence/video", current: false },
   { name: "Production Studio", icon: Film, href: null, current: false },
   { name: "Thumbnail Studio", icon: WandSparkles, href: null, current: false },
   { name: "Publishing Calendar", icon: CalendarDays, href: null, current: false },

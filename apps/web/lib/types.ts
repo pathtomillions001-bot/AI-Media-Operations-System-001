@@ -1542,3 +1542,385 @@ export interface AudioVoiceCandidate {
   direction?: string;
   rights_details?: Record<string, unknown>;
 }
+
+// ------------------------------------------------------------------ Phase 7
+// Professional video editing and documentary assembly.
+
+export interface VideoStatusResponse {
+  status: "ok" | "degraded";
+  capabilities: Record<string, unknown>;
+  worker_enabled: boolean;
+  storage_mode: string;
+}
+
+export interface VideoProject {
+  id: string;
+  title: string;
+  status: string;
+  script_id: string | null;
+  script_version_id: string | null;
+  visual_project_id: string | null;
+  audio_project_id: string | null;
+  owner_id: string | null;
+  active_timeline_version_id: string | null;
+  assembly_plan: Record<string, unknown>;
+  readiness_report: Record<string, unknown> | null;
+  output_profile: Record<string, unknown>;
+  project_metadata: Record<string, unknown>;
+  last_error: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface VideoProjectList {
+  items: VideoProject[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface VideoReadinessCheck {
+  id: string;
+  label: string;
+  status: "passed" | "warning" | "failed";
+  detail: string;
+  blocking: boolean;
+}
+
+export interface VideoReadiness {
+  project_id: string;
+  status: "blocked" | "ready" | "ready_with_warnings";
+  checks: VideoReadinessCheck[];
+  critical_gaps: string[];
+  warning_count: number;
+  checked_at: string;
+}
+
+export interface VideoTimelineFinding {
+  severity: string;
+  category: string;
+  code: string;
+  message: string;
+  start_frame?: number | null;
+  end_frame?: number | null;
+  evidence?: Record<string, unknown> | null;
+}
+
+export interface VideoTimelineClip {
+  id: string;
+  track_key: string;
+  kind: string;
+  source_kind: string;
+  source_uri: string;
+  source_asset_id: string | null;
+  label: string;
+  start_frame: number;
+  end_frame: number;
+  source_in_frame: number;
+  source_out_frame: number;
+  playback_rate: number;
+  opacity: number;
+  transform: Record<string, unknown>;
+  effects: unknown[];
+  transition_in: Record<string, unknown>;
+  transition_out: Record<string, unknown>;
+  audio_gain_db: number;
+  audio_fade_in_ms: number;
+  audio_fade_out_ms: number;
+  scene_id: string | null;
+  chapter_id: string | null;
+  narration_id: string | null;
+  cue_id: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface VideoTimelineTrack {
+  track_key: string;
+  kind: string;
+  label: string;
+  order_index: number;
+  muted: boolean;
+  locked: boolean;
+  clips: VideoTimelineClip[];
+}
+
+export interface VideoSubtitleSegment {
+  id: string;
+  start_frame: number;
+  end_frame: number;
+  text: string;
+  speaker?: string | null;
+  source?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface VideoTimelineChapter {
+  id: string;
+  title: string;
+  start_frame: number;
+  end_frame?: number;
+}
+
+export interface VideoTimelineDocument {
+  fps_num: number;
+  fps_den: number;
+  width: number;
+  height: number;
+  duration_frames?: number;
+  tracks: VideoTimelineTrack[];
+  subtitles: VideoSubtitleSegment[];
+  chapters: VideoTimelineChapter[];
+}
+
+export interface VideoTimelineVersion {
+  id: string;
+  version_number: number;
+  status: string;
+  fps_num: number;
+  fps_den: number;
+  time_base_num: number;
+  time_base_den: number;
+  width: number;
+  height: number;
+  duration_frames: number;
+  source_hash: string | null;
+  created_by: string | null;
+  note: string | null;
+  parent_version_id: string | null;
+  compile_report?: Record<string, unknown> | null;
+  created_at: string | null;
+}
+
+export interface VideoTimelineState {
+  project: VideoProject;
+  version: VideoTimelineVersion | null;
+  document: VideoTimelineDocument | null;
+  findings: VideoTimelineFinding[];
+  renderable: boolean;
+}
+
+export interface VideoTimelineSaveResult {
+  version: VideoTimelineVersion;
+  document?: VideoTimelineDocument;
+  findings: VideoTimelineFinding[];
+  renderable: boolean;
+}
+
+export interface VideoRevision {
+  id: string;
+  kind: string;
+  summary: string;
+  before_version_id: string | null;
+  after_version_id: string | null;
+  changed_by: string | null;
+  details: Record<string, unknown>;
+  created_at: string | null;
+}
+
+export interface VideoVersionList {
+  items: VideoTimelineVersion[];
+  total: number;
+  revisions: VideoRevision[];
+}
+
+export interface VideoScene {
+  id: string;
+  scene_key: string;
+  title: string;
+  order_index: number;
+  estimated_duration_seconds: number | null;
+  visual_category: string | null;
+  visual_asset_id: string | null;
+  visual_asset_type: string | null;
+  has_media: boolean;
+  on_timeline: boolean;
+}
+
+export interface VideoClipMutationResult {
+  clip: VideoTimelineClip;
+  version: VideoTimelineVersion;
+}
+
+export interface VideoSubtitlesState {
+  segments: VideoSubtitleSegment[];
+  fps_num: number | null;
+  fps_den: number | null;
+  validation?: Record<string, unknown> | null;
+}
+
+export interface VideoSubtitleGenerateResult {
+  segments: VideoSubtitleSegment[];
+  sources: Record<string, number>;
+  version: VideoTimelineVersion;
+}
+
+export interface VideoSubtitleExport {
+  srt: string;
+  vtt: string;
+  segment_count: number;
+  fps_num: number | null;
+  fps_den: number | null;
+}
+
+export interface VideoProfile {
+  key: string;
+  name: string;
+  scope: string;
+  width: number;
+  height: number;
+  fps_num: number;
+  fps_den: number;
+  video_codec: string;
+  audio_codec: string;
+  container: string;
+  crf: number | null;
+  preset: string | null;
+  burn_subtitles: boolean;
+  is_default: boolean;
+}
+
+export interface VideoRenderJob {
+  id: string;
+  video_project_id: string;
+  timeline_version_id: string | null;
+  scope: string;
+  status: string;
+  progress: number;
+  attempts: number;
+  max_attempts: number;
+  cancel_requested: boolean;
+  worker_id: string | null;
+  error_code: string | null;
+  error_report: Record<string, unknown> | null;
+  config: Record<string, unknown>;
+  idempotency_key: string | null;
+  requested_by: string | null;
+  created_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface VideoRenderOutput {
+  id: string;
+  output_kind: string;
+  storage_key: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string | null;
+  duration_seconds: number | null;
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  video_codec: string | null;
+  audio_codec: string | null;
+  validated: boolean;
+  validation_report: Record<string, unknown> | null;
+  created_at: string | null;
+}
+
+export interface VideoRenderDetail {
+  job: VideoRenderJob;
+  outputs: VideoRenderOutput[];
+  quality?: Record<string, unknown> | null;
+}
+
+export interface VideoRenderList {
+  items: VideoRenderJob[];
+  total: number;
+}
+
+export interface VideoRenderEnqueueResult {
+  job: VideoRenderJob;
+  deduplicated?: boolean;
+  superseded_job_id?: string | null;
+}
+
+export interface VideoQualityFinding {
+  id: string;
+  qa_report_id: string | null;
+  video_project_id: string | null;
+  severity: string;
+  category: string;
+  code: string;
+  message: string;
+  start_frame: number | null;
+  end_frame: number | null;
+  evidence: Record<string, unknown> | null;
+  finding_type: string | null;
+  raised_by: string | null;
+  status: string;
+  created_at: string | null;
+}
+
+export interface VideoQualityState {
+  reports: Record<string, unknown>[];
+  findings: VideoQualityFinding[];
+  latest: Record<string, unknown> | null;
+}
+
+export interface VideoPackage {
+  id: string;
+  render_job_id: string | null;
+  package_name: string;
+  package_type: string;
+  status: string;
+  manifest: Record<string, unknown>;
+  asset_storage_keys: Record<string, string>;
+  created_by: string | null;
+  created_at: string | null;
+}
+
+export interface VideoPackageList {
+  items: VideoPackage[];
+  total: number;
+}
+
+export interface VideoApproval {
+  id: string;
+  render_job_id: string | null;
+  qa_report_id: string | null;
+  decision: string;
+  note: string | null;
+  human_approved_by: string | null;
+  human_approved_at: string | null;
+  checks: Record<string, unknown>;
+  created_at: string | null;
+}
+
+export interface VideoApprovalList {
+  items: VideoApproval[];
+  total: number;
+}
+
+export interface VideoAgentResult {
+  agent_id: string;
+  status: string;
+  summary: string;
+  findings: VideoTimelineFinding[];
+  output?: Record<string, unknown>;
+}
+
+export interface VideoAnalysisResult {
+  project_id: string;
+  status: string | null;
+  blocked_reason: string;
+  agents: Record<string, VideoAgentResult>;
+  findings: VideoTimelineFinding[];
+  summary: Record<string, unknown>;
+  analysed_at: string | null;
+}
+
+export interface VideoSnapshot {
+  project: VideoProject;
+  readiness: VideoReadiness;
+  timeline: VideoTimelineState;
+  scenes: { items: VideoScene[]; total: number };
+  subtitles: VideoSubtitlesState;
+  renders: VideoRenderList;
+  quality: VideoQualityState;
+  packages: VideoPackageList;
+  approvals: VideoApprovalList;
+  profiles: VideoProfile[];
+  agent_analysis: VideoAnalysisResult | null;
+  capabilities: Record<string, unknown>;
+}

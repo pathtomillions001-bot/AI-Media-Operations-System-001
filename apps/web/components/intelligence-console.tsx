@@ -69,6 +69,7 @@ import {
 import AudioProductionStudio from "@/components/audio-production-studio";
 import ResearchStudio from "@/components/research-studio";
 import ScriptStudio from "@/components/script-studio";
+import VideoEditingStudio from "@/components/video-editing-studio";
 import VisualProductionStudio from "@/components/visual-production-studio";
 import type {
   Competitor,
@@ -95,6 +96,7 @@ const navigation = [
   { section: "scripts", name: "Script Studio", icon: BookOpen },
   { section: "visuals", name: "Visual Production Studio", icon: Film },
   { section: "audio", name: "Audio Production Studio", icon: AudioLines },
+  { section: "video", name: "Video Editing Studio", icon: Play },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -134,6 +136,11 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
     title: "Audio Production Studio",
     description:
       "Prepare narration, audition voices, and master a loudness-controlled programme with human review at every step.",
+  },
+  video: {
+    title: "Video Editing Studio",
+    description:
+      "Assemble frame-accurate documentary timelines, render with validated FFmpeg pipelines, and keep final approval strictly human.",
   },
   runs: {
     title: "Discovery Runs",
@@ -232,37 +239,48 @@ function AppShell({
   refreshing?: boolean;
 }) {
   const meta = sectionMeta[section];
+  const isVideo = section === "video";
   const isAudio = section === "audio";
   const isScripts = section === "scripts";
   const isResearch = section === "research";
-  const phaseMark = isAudio
-    ? "PHASE 06 · AUDIO PRODUCTION"
+  const phaseMark = isVideo
+    ? "PHASE 07 · VIDEO EDITING"
+    : isAudio
+      ? "PHASE 06 · AUDIO PRODUCTION"
     : isScripts
       ? "PHASE 04 · DOCUMENTARY WRITING"
       : isResearch
         ? "PHASE 03 · RESEARCH"
         : "PHASE 02 · INTELLIGENCE";
-  const environmentTag = isAudio
-    ? "PHASE 06 AUDIO PRODUCTION"
+  const environmentTag = isVideo
+    ? "PHASE 07 VIDEO EDITING"
+    : isAudio
+      ? "PHASE 06 AUDIO PRODUCTION"
     : isScripts
       ? "PHASE 04 DOCUMENTARY WRITING"
       : isResearch
         ? "PHASE 03 RESEARCH"
         : "INTELLIGENCE DEPARTMENT";
-  const departmentEyebrow = isAudio
-    ? "AUDIO PRODUCTION DEPARTMENT"
+  const departmentEyebrow = isVideo
+    ? "VIDEO EDITING DEPARTMENT"
+    : isAudio
+      ? "AUDIO PRODUCTION DEPARTMENT"
     : isScripts
       ? "DOCUMENTARY WRITING DEPARTMENT"
       : isResearch
         ? "RESEARCH DEPARTMENT"
         : "INTELLIGENCE DEPARTMENT";
-  const reviewState = isAudio
-    ? "Human listening required"
+  const reviewState = isVideo
+    ? "Human approval required"
+    : isAudio
+      ? "Human listening required"
     : isScripts
       ? "Human approvals required"
       : "Human-reviewed research";
-  const footerScope = isAudio
-    ? "PHASE 06 · GENERATION IS OPT-IN AND RIGHTS-GATED"
+  const footerScope = isVideo
+    ? "PHASE 07 · NO PUBLISHING, UPLOADS, OR VERTICAL REFRAMING"
+    : isAudio
+      ? "PHASE 06 · GENERATION IS OPT-IN AND RIGHTS-GATED"
     : isScripts
       ? "PHASE 04 · NO MEDIA GENERATION OR PUBLISHING"
       : isResearch
@@ -1601,6 +1619,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "scripts" ? <ScriptStudio /> : null}
       {currentSection === "visuals" ? <VisualProductionStudio /> : null}
       {currentSection === "audio" ? <AudioProductionStudio /> : null}
+      {currentSection === "video" ? <VideoEditingStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

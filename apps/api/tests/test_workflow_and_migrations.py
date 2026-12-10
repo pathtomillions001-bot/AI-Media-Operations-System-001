@@ -204,6 +204,33 @@ def test_alembic_upgrade_creates_foundation_tables(tmp_path: Path) -> None:
     } <= table_names
     assert {"source_asset_ids", "voice_profile_id"} <= narration_columns
     assert "voice_profile_id" in rights_columns
+    assert {
+        "video_projects",
+        "video_timeline_versions",
+        "video_timeline_tracks",
+        "video_timeline_clips",
+        "video_transition_presets",
+        "video_subtitle_tracks",
+        "video_subtitle_segments",
+        "video_render_profiles",
+        "video_render_workers",
+        "video_render_jobs",
+        "video_render_outputs",
+        "video_qa_reports",
+        "video_qc_findings",
+        "video_editorial_revisions",
+        "video_approvals",
+        "video_delivery_packages",
+    } <= table_names
+    with sqlite3.connect(database_path) as connection:
+        profile_keys = {
+            row[0] for row in connection.execute("SELECT key FROM video_render_profiles")
+        }
+        preset_keys = {
+            row[0] for row in connection.execute("SELECT key FROM video_transition_presets")
+        }
+    assert {"youtube_1080p", "proxy_preview", "review_1080p"} <= profile_keys
+    assert {"cut", "dissolve", "fade_to_black", "fade_from_black", "wipe_left"} <= preset_keys
 
 
 def test_phase4_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None:
@@ -275,3 +302,64 @@ def test_phase4_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None
     assert not any(name.startswith("visual_") for name in table_names)
     assert not any(name.startswith("audio_") for name in table_names)
     assert "script_project_id" not in job_columns
+
+
+def test_phase7_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None:
+    database_path = tmp_path / "phase7-migration.sqlite3"
+    url = f"sqlite+aiosqlite:///{database_path}"
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = url
+    environment["ENVIRONMENT"] = "test"
+    upgrade = subprocess.run(
+        [sys.executable, "-m", "alembic", "-c", "apps/api/alembic.ini", "upgrade", "head"],
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert upgrade.returncode == 0, upgrade.stdout + upgrade.stderr
+    with sqlite3.connect(database_path) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+    assert "video_render_jobs" in tables
+
+    downgrade = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "alembic",
+            "-c",
+            "apps/api/alembic.ini",
+            "downgrade",
+            "b8cb3e6b5a0e",
+        ],
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert downgrade.returncode == 0, downgrade.stdout + downgrade.stderr
+    with sqlite3.connect(database_path) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+    assert "video_render_jobs" not in tables
+    assert "audio_projects" in tables
+
+    reupgrade = subprocess.run(
+        [sys.executable, "-m", "alembic", "-c", "apps/api/alembic.ini", "upgrade", "head"],
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert reupgrade.returncode == 0, reupgrade.stdout + reupgrade.stderr

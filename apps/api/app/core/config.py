@@ -190,6 +190,38 @@ class Settings(BaseSettings):
     audio_default_loudness_range_lu: float = Field(default=11.0, ge=1, le=20)
     audio_max_attempts_per_block: int = Field(default=3, ge=1, le=10)
 
+    # Phase 7 — video editing, documentary assembly and rendering
+    video_storage_root: str = ".data/video-outputs"
+    video_s3_endpoint_url: str = ""
+    video_s3_bucket: str = ""
+    video_s3_region: str = "us-east-1"
+    video_s3_access_key_id: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    video_s3_secret_access_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    video_ffmpeg_executable: str = "ffmpeg"
+    video_ffprobe_executable: str = "ffprobe"
+    video_font_file: str = ""
+    video_default_width: int = Field(default=1920, ge=160, le=7680)
+    video_default_height: int = Field(default=1080, ge=90, le=4320)
+    video_default_fps_num: int = Field(default=30, ge=1, le=120)
+    video_default_fps_den: int = Field(default=1, ge=1, le=1001)
+    video_proxy_width: int = Field(default=960, ge=160, le=1920)
+    video_proxy_height: int = Field(default=540, ge=90, le=1080)
+    video_default_crf: int = Field(default=20, ge=0, le=51)
+    video_render_preset: str = "medium"
+    video_render_timeout_seconds: int = Field(default=3600, ge=30, le=21600)
+    video_max_render_seconds: int = Field(default=7200, ge=10, le=21600)
+    video_max_output_bytes: int = Field(default=4_000_000_000, ge=1_000_000)
+    video_max_upload_bytes: int = Field(default=100_000_000, ge=1024)
+    video_burn_subtitles: bool = False
+    video_subtitle_max_line_chars: int = Field(default=42, ge=20, le=80)
+    video_subtitle_max_cps: float = Field(default=17.0, ge=5.0, le=40.0)
+    video_worker_enabled: bool = False
+    video_worker_poll_seconds: float = Field(default=3, gt=0, le=60)
+    video_worker_lease_seconds: int = Field(default=600, ge=30, le=7200)
+    video_worker_max_attempts: int = Field(default=2, ge=1, le=5)
+    video_worker_concurrency: int = Field(default=1, ge=1, le=4)
+    video_max_concurrent_renders: int = Field(default=1, ge=1, le=8)
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)

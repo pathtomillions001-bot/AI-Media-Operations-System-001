@@ -22,6 +22,7 @@ from app.api.routes import (
     research,
     storytelling,
     system,
+    video,
     visual,
 )
 from app.audio.worker import AudioBackgroundWorker
@@ -36,6 +37,7 @@ from app.services.idempotency import IdempotencyGuard
 from app.services.llm.registry import ProviderRegistry, build_provider_registry
 from app.services.llm.retry import LLMRouter
 from app.services.providers import ProviderMonitoringService
+from app.video.worker import VideoRenderWorkerLoop
 from app.visual.service import VisualProductionService
 from app.visual.workflow import VisualProductionPlanningWorkflow
 
@@ -87,6 +89,7 @@ def create_app(
     visual_service = VisualProductionService(db, runtime_settings)
     visual_workflow = VisualProductionPlanningWorkflow(visual_service)
     audio_worker = AudioBackgroundWorker(db, runtime_settings)
+    video_worker = VideoRenderWorkerLoop(db, runtime_settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -95,13 +98,22 @@ def create_app(
             audio_worker_task = asyncio.create_task(
                 audio_worker.run_forever(), name="phase6-audio-worker"
             )
+        video_worker_task: asyncio.Task[None] | None = None
+        if runtime_settings.video_worker_enabled:
+            video_worker_task = asyncio.create_task(
+                video_worker.run_forever(), name="phase7-video-worker"
+            )
         try:
             yield
         finally:
             audio_worker.stop()
+            video_worker.stop()
             if audio_worker_task is not None:
                 with suppress(asyncio.CancelledError):
                     await audio_worker_task
+            if video_worker_task is not None:
+                with suppress(asyncio.CancelledError):
+                    await video_worker_task
             await intelligence_service.close()
             await visual_service.close()
             if owns_registry:
@@ -116,7 +128,8 @@ def create_app(
         version=runtime_settings.app_version,
         description=(
             "AI documentary system foundation, research intelligence, Phase 4 documentary "
-            "writing, Phase 5 visual production, and Phase 6 audio production operations API."
+            "writing, Phase 5 visual production, Phase 6 audio production, and Phase 7 "
+            "professional video editing operations API."
         ),
         docs_url=None if runtime_settings.is_production else "/docs",
         redoc_url=None if runtime_settings.is_production else "/redoc",
@@ -134,6 +147,7 @@ def create_app(
     app.state.visual_service = visual_service
     app.state.visual_workflow = visual_workflow
     app.state.audio_worker = audio_worker
+    app.state.video_worker = video_worker
     app.state.idempotency_guard = IdempotencyGuard()
     app.state.started_at = time.monotonic()
 
@@ -269,6 +283,7 @@ def create_app(
     api_router.include_router(storytelling.router)
     api_router.include_router(visual.router)
     api_router.include_router(audio.router)
+    api_router.include_router(video.router)
     app.include_router(health.router)
     app.include_router(api_router)
     return app

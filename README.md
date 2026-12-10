@@ -1,6 +1,6 @@
 # Neuro Documentary AI
 
-A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phases 1–4 are implemented:** foundations, research intelligence, human-reviewed research dossiers, and durable documentary-writing operations. Phase 4 creates versioned narration and textual scene concepts behind research gates and human approvals; it does not generate media or publish documentaries.
+A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phases 1–7 are implemented:** foundations, research intelligence, human-reviewed research dossiers, durable documentary-writing operations, rights-aware visual production, gated audio mastering, and professional video editing with FFmpeg-validated documentary rendering behind explicit human approvals. Nothing is published, uploaded, or distributed by the system.
 
 ## Current capabilities
 
@@ -11,10 +11,13 @@ A responsible AI documentary research and operations system focused on history, 
 - Phase 3 Research Studio: dossiers linked only to human-approved proposals, opt-in bounded connectors/model processing, provenance and claim/citation ledgers, chronology, process gates, human review, and Markdown export.
 - Phase 4 Script Studio: readiness-gated writing projects, default-off per-project model consent, durable job/checkpoint execution, a separate human story-approval checkpoint, chapter narration with claim links/qualifications, textual scene concepts, integrity review, supplemental research requests, immutable versions, and final human approval/export.
 - Optional Tavily web search, OpenAlex/LOC/Smithsonian catalog sources, official YouTube Data API v3 public metadata, embeddings, and manual research inputs. Meta/TikTok stay disabled until eligible authorization is confirmed.
-- Separate long-running intelligence worker; migrations managed by Alembic.
+- Phase 5 Visual Production Studio: rights-aware asset planning, style versions, render jobs with cancellation/retry, human asset review, and quality reports.
+- Phase 6 Audio Production Studio: narration preparation/generation gates, voice audition, cues, stems, loudness-controlled mixing with human listening review, and rights records.
+- Phase 7 Video Editing Studio: eight-agent LangGraph editing orchestration, frame-accurate non-destructive timelines with immutable versions, readiness blocking across Phases 4–6, FFmpeg-first rendering (validated argument arrays/filter graphs, proxy→final profiles, chapters + SRT/VTT subtitles), a separate leased render worker with cancel/retry/crash recovery, delivery packaging, and explicit human final approval.
+- Separate long-running intelligence, audio, and video render workers; migrations managed by Alembic.
 - Docker Compose development stack and Railway service configurations for the web, API, and worker, alongside Railway PostgreSQL/Redis services.
 
-**Not included:** automated certification of historical truth, media generation/editing, publishing, or growth analytics. Phase 2 scores/proposals, Phase 3 readiness gates, and Phase 4 integrity checks are decision support and process controls—not verified truth or platform-wide audience estimates. Phase 4 produces writing drafts only; human editors must review sources, claims, rights, and qualifications.
+**Not included:** automated certification of historical truth, publishing, uploads, growth analytics, or vertical (TikTok/Reels) reframing. Phase 2 scores/proposals, Phase 3 readiness gates, and Phase 4 integrity checks are decision support and process controls—not verified truth or platform-wide audience estimates. Phase 4 produces writing drafts only; human editors must review sources, claims, rights, and qualifications.
 
 ## Railway-first deployment
 
@@ -49,13 +52,14 @@ apps/
     app/database/        # async engine/session lifecycle
     app/intelligence/    # Phase 2 discovery and Phase 3/4 durable research and writing workers
     app/storytelling/    # Phase 4 research-to-narrative agents and script workflow
-    app/models/          # foundation, intelligence, and storytelling tables
+    app/models/          # foundation, intelligence, storytelling, visual, audio, and video tables
+    app/video/           # Phase 7 timeline model, FFmpeg processing, agents, worker, storage
     app/services/        # activity, readiness and LLM provider routing
     alembic/             # authoritative versioned schema migrations
     tests/               # pytest suite with mocked providers and SQLite test DB
   web/
     app/                 # dashboard, intelligence/research/script sections and same-origin proxy
-    components/          # dashboard, intelligence console, Research Studio, and Script Studio
+    components/          # dashboard, console, and Research/Script/Visual/Audio/Video studios
     lib/                 # typed API client and signed dashboard sessions
     tests/               # Vitest / Testing Library
     vercel.json          # optional Vercel build configuration
@@ -142,5 +146,6 @@ The suite uses deterministic mocks, SQLite, and fake Redis where appropriate. It
 - [Phase 2 intelligence implementation](docs/PHASE_2_IMPLEMENTATION.md)
 - [Phase 3 research dossier implementation](docs/PHASE_3_IMPLEMENTATION.md)
 - [Phase 4 documentary-writing implementation](docs/PHASE_4_IMPLEMENTATION.md)
+- [Phase 7 video editing implementation](docs/PHASE_7_IMPLEMENTATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
