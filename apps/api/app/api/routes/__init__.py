@@ -1,3 +1,3 @@
-from app.api.routes import health, orchestration, providers, system
+from app.api.routes import audio, health, orchestration, providers, system
 
-__all__ = ["health", "orchestration", "providers", "system"]
+__all__ = ["audio", "health", "orchestration", "providers", "system"]

@@ -10,6 +10,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ProviderName = Literal["openai", "ollama"]
 FallbackProviderName = Literal["openai", "ollama", "none"]
+AudioTTSProviderName = Literal["openai", "elevenlabs", "kokoro", "none"]
+AudioMediaProviderName = Literal["elevenlabs", "none"]
 EnvironmentName = Literal["development", "test", "staging", "production"]
 
 
@@ -130,6 +132,64 @@ class Settings(BaseSettings):
     visual_ffmpeg_executable: str = "ffmpeg"
     visual_smithsonian_enabled: bool = False
 
+    # Phase 6 voice and sound production. Audio credentials are separate from text-model
+    # access; local Kokoro weights and voice files are user-provisioned, never downloaded.
+    audio_storage_root: str = ".data/audio-assets"
+    audio_s3_endpoint_url: str = ""
+    audio_s3_bucket: str = ""
+    audio_s3_region: str = "us-east-1"
+    audio_s3_access_key_id: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    audio_s3_secret_access_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    audio_openai_tts_enabled: bool = False
+    audio_openai_tts_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    audio_openai_tts_model: str = "gpt-4o-mini-tts"
+    audio_openai_tts_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    audio_openai_tts_max_response_bytes: int = Field(default=30_000_000, ge=1024, le=200_000_000)
+    audio_elevenlabs_enabled: bool = False
+    audio_elevenlabs_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    audio_elevenlabs_base_url: str = "https://api.elevenlabs.io"
+    audio_elevenlabs_tts_model: str = "eleven_multilingual_v2"
+    audio_elevenlabs_music_model: str = "music_v2_5"
+    audio_elevenlabs_sfx_model: str = "eleven_text_to_sound_v3"
+    audio_local_tts_provider: Literal["none", "kokoro"] = "none"
+    audio_kokoro_model_path: str = ""
+    audio_kokoro_voices_path: str = ""
+    audio_kokoro_voice_ids: str = ""
+    audio_kokoro_license_reviewed: bool = False
+    audio_primary_tts_provider: AudioTTSProviderName = "none"
+    audio_secondary_tts_provider: AudioTTSProviderName = "none"
+    audio_local_fallback_enabled: bool = False
+    audio_generation_enabled: bool = False
+    audio_forced_alignment_enabled: bool = False
+    audio_music_provider: AudioMediaProviderName = "none"
+    audio_sfx_provider: AudioMediaProviderName = "none"
+    audio_request_timeout_seconds: float = Field(default=120, gt=0, le=900)
+    audio_max_chunk_characters: int = Field(default=3000, ge=100, le=4000)
+    audio_max_project_characters: int = Field(default=80_000, ge=1000, le=500_000)
+    audio_max_upload_bytes: int = Field(default=50_000_000, ge=1024, le=500_000_000)
+    audio_max_generated_bytes: int = Field(default=100_000_000, ge=1024, le=500_000_000)
+    audio_max_duration_seconds: int = Field(default=7200, ge=30, le=21600)
+    audio_max_music_duration_seconds: int = Field(default=120, ge=5, le=600)
+    audio_max_sfx_duration_seconds: float = Field(default=30, ge=0.5, le=30)
+    audio_max_project_cost_usd: float | None = Field(default=None, ge=0)
+    audio_require_unknown_cost_confirmation: bool = True
+    audio_worker_enabled: bool = False
+    audio_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
+    audio_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)
+    audio_worker_max_attempts: int = Field(default=2, ge=1, le=5)
+    audio_worker_concurrency: int = Field(default=1, ge=1, le=4)
+    audio_mix_timeout_seconds: int = Field(default=900, ge=10, le=7200)
+    audio_max_concurrent_provider_requests: int = Field(default=2, ge=1, le=8)
+    audio_ffmpeg_executable: str = "ffmpeg"
+    audio_ffprobe_executable: str = "ffprobe"
+    audio_default_sample_rate: int = Field(default=48000, ge=8000, le=192000)
+    audio_default_bit_depth: Literal[16, 24] = 24
+    audio_default_mp3_bitrate: Literal["96k", "128k", "192k", "256k", "320k"] = "192k"
+    audio_default_loudness_lufs: float = Field(default=-16.0, ge=-36, le=-5)
+    audio_default_true_peak_dbtp: float = Field(default=-1.5, ge=-9, le=0)
+    audio_default_loudness_range_lu: float = Field(default=11.0, ge=1, le=20)
+    audio_max_attempts_per_block: int = Field(default=3, ge=1, le=10)
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)
@@ -146,9 +206,9 @@ class Settings(BaseSettings):
 
     openai_embedding_model: str = ""
 
-    @field_validator("youtube_daily_quota_limit", mode="before")
+    @field_validator("youtube_daily_quota_limit", "audio_max_project_cost_usd", mode="before")
     @classmethod
-    def empty_daily_quota_limit_is_unset(cls, value: object) -> object:
+    def empty_optional_numeric_limits_are_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("youtube_quota_unit_costs_json")

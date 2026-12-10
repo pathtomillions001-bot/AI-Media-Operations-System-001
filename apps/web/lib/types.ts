@@ -1208,3 +1208,337 @@ export interface VisualRightsReviewInput {
   attribution_text?: string;
   note: string;
 }
+
+// ── Phase 6 · Audio Production ──────────────────────────────────────────────
+
+export interface AudioProject {
+  id: string;
+  script_project_id: string;
+  script_version_id: string;
+  visual_project_id: string | null;
+  owner_id: string | null;
+  title: string;
+  status: string;
+  active_style_version_id: string | null;
+  selected_voice_profile_id: string | null;
+  master_asset_id: string | null;
+  settings: {
+    sample_rate?: number;
+    bit_depth?: number;
+    target_loudness_lufs?: number;
+    true_peak_dbtp?: number;
+    loudness_range_lu?: number;
+    mp3_bitrate?: string;
+  } & Record<string, unknown>;
+  project_metadata: Record<string, unknown>;
+  mix_metadata: Record<string, unknown>;
+  timeline_version: number;
+  max_project_cost_usd: number | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioProjectList {
+  items: AudioProject[];
+  total: number;
+}
+
+export interface AudioStyle {
+  id: string;
+  audio_project_id: string;
+  version_number: number;
+  status: string;
+  style_bible: Record<string, unknown>;
+  revision_note: string;
+  style_hash: string;
+  created_at: string;
+  approved_at: string | null;
+}
+
+export interface AudioVoiceProfile {
+  id: string;
+  audio_project_id: string;
+  version_number: number;
+  status: string;
+  provider: string;
+  voice_id: string;
+  model_id: string;
+  name: string;
+  language: string;
+  accent: string;
+  age_range: string;
+  gender_description: string;
+  direction: string;
+  provenance: string;
+  rights_status: string;
+  consent_documented: boolean;
+  likeness_rights_documented: boolean;
+  rights_details: Record<string, unknown>;
+  voice_parameters: Record<string, unknown>;
+  intended_platforms: string[];
+  is_cloned: boolean;
+  license_plan: string;
+  created_at: string;
+  approved_at: string | null;
+  updated_at: string;
+}
+
+export interface AudioVoiceAudition {
+  id: string;
+  audio_project_id: string;
+  voice_profile_id: string | null;
+  job_id: string | null;
+  asset_id: string | null;
+  provider: string;
+  voice_id: string;
+  model_id: string;
+  language: string;
+  accent: string;
+  passage_hash: string;
+  status: string;
+  preview_duration_seconds: number | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface AudioNarration {
+  id: string;
+  audio_project_id: string;
+  source_narration_block_id: string;
+  chapter_id: string;
+  chapter_number: number;
+  block_number: number;
+  scene_id: string | null;
+  text: string;
+  delivery_notes: string;
+  prepared_text: string;
+  source_asset_ids: string[];
+  sequence_order: number;
+  status: string;
+  generation_attempts: number;
+  generated_asset_id: string | null;
+  approved_asset_id: string | null;
+  voice_profile_id: string | null;
+  provider: string | null;
+  model_id: string | null;
+  duration_seconds: number | null;
+  alignment_data: Array<Record<string, unknown>>;
+  preparation_metadata: Record<string, unknown>;
+  generation_metadata: Record<string, unknown>;
+  last_error_code: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioPronunciation {
+  id: string;
+  audio_project_id: string;
+  term: string;
+  term_normalized: string;
+  pronunciation: string;
+  phonetic_spelling: string;
+  ipa: string;
+  language: string;
+  notes: string;
+  approved: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioCue {
+  id: string;
+  audio_project_id: string;
+  cue_key: string;
+  scene_id: string | null;
+  cue_type: string;
+  description: string;
+  prompt: string | null;
+  start_seconds: number;
+  duration_seconds: number;
+  provider: string | null;
+  generated_asset_id: string | null;
+  approved_asset_id: string | null;
+  status: string;
+  generation_metadata: Record<string, unknown>;
+  last_error_code: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioTimelineEntry {
+  id: string;
+  audio_project_id: string;
+  audio_asset_id: string;
+  narration_id: string | null;
+  cue_id: string | null;
+  track_type: string;
+  start_seconds: number;
+  end_seconds: number | null;
+  gain_db: number;
+  pan: number;
+  fade_in_seconds: number;
+  fade_out_seconds: number;
+  position: number;
+  status: string;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioAsset {
+  id: string;
+  audio_project_id: string;
+  job_id: string | null;
+  asset_type: string;
+  source: string;
+  provider: string | null;
+  model_id: string | null;
+  voice_id: string | null;
+  content_type: string;
+  sha256: string;
+  size_bytes: number;
+  duration_seconds: number | null;
+  sample_rate: number | null;
+  channel_count: number | null;
+  bit_depth: number | null;
+  rights_status: string;
+  provenance: Record<string, unknown>;
+  status: string;
+  metadata_json: Record<string, unknown>;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioRightsRecord {
+  id: string;
+  audio_project_id: string;
+  asset_id: string | null;
+  voice_profile_id: string | null;
+  asset_type: string;
+  use_type: string;
+  rights_holder: string;
+  license_name: string;
+  evidence_reference: string;
+  source_url: string | null;
+  terms: Record<string, unknown>;
+  status: string;
+  effective_at: string | null;
+  expires_at: string | null;
+  verification_notes: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioJob {
+  id: string;
+  audio_project_id: string;
+  job_type: string;
+  status: string;
+  result: Record<string, unknown>;
+  idempotency_key: string | null;
+  requested_by: string | null;
+  priority: number;
+  attempts: number;
+  max_attempts: number;
+  scheduled_at: string | null;
+  worker_id: string | null;
+  heartbeat_at: string | null;
+  locked_until: string | null;
+  cancel_requested: boolean;
+  error_code: string | null;
+  error_message: string | null;
+  estimated_cost_usd: number | null;
+  actual_cost_usd: number | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  updated_at: string;
+}
+
+export interface AudioStem {
+  id: string;
+  audio_project_id: string;
+  audio_asset_id: string;
+  track_type: string;
+  label: string;
+  format: string;
+  sample_rate: number;
+  bit_depth: number;
+  channel_count: number;
+  duration_seconds: number | null;
+  editable: boolean;
+  created_at: string;
+}
+
+export interface AudioQualityReview {
+  id: string;
+  audio_project_id: string;
+  job_id: string | null;
+  review_type: string;
+  status: string;
+  score: number | null;
+  findings: Array<Record<string, unknown>>;
+  checks: Record<string, unknown>;
+  measurements: Record<string, unknown>;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AudioProjectSnapshot {
+  project: AudioProject;
+  narrations: AudioNarration[];
+  timeline: AudioTimelineEntry[];
+  cues: AudioCue[];
+  assets: AudioAsset[];
+  voice_profiles: AudioVoiceProfile[];
+  pronunciations: AudioPronunciation[];
+  rights_records: AudioRightsRecord[];
+  jobs: AudioJob[];
+  stems: AudioStem[];
+  styles: AudioStyle[];
+  quality_reviews: AudioQualityReview[];
+  phase_integration: Record<string, unknown>;
+}
+
+export interface AudioProviderHealth {
+  configured: boolean;
+  model_id: string | null;
+  capabilities: string[];
+  health_status: string;
+  last_success_at: string | null;
+  last_error_category: string | null;
+  live_tested: boolean;
+}
+
+export interface AudioStatusResponse {
+  providers: Record<string, AudioProviderHealth>;
+  processing: Record<string, unknown>;
+  generation_enabled: boolean;
+  worker_enabled: boolean;
+  max_duration_seconds: number;
+  commercial_approval_requires_rights_evidence: boolean;
+  unknown_provider_cost_confirmation_required: boolean;
+}
+
+export interface AudioVoiceCandidate {
+  provider: string;
+  voice_id: string;
+  name: string;
+  language?: string;
+  accent?: string;
+  direction?: string;
+  rights_details?: Record<string, unknown>;
+}

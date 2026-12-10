@@ -165,6 +165,12 @@ def test_alembic_upgrade_creates_foundation_tables(tmp_path: Path) -> None:
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
+        narration_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(audio_narrations)")
+        }
+        rights_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(audio_rights_records)")
+        }
     assert {
         "workflow_runs",
         "ai_request_logs",
@@ -175,6 +181,29 @@ def test_alembic_upgrade_creates_foundation_tables(tmp_path: Path) -> None:
         "script_supplemental_research_requests",
         "alembic_version",
     } <= table_names
+    assert {
+        "audio_projects",
+        "audio_style_versions",
+        "audio_voice_profiles",
+        "audio_assets",
+        "audio_narrations",
+        "audio_cues",
+        "audio_timeline_entries",
+        "audio_stems",
+        "audio_jobs",
+        "audio_voice_auditions",
+        "audio_rights_records",
+        "audio_pronunciations",
+        "audio_alignment_records",
+        "audio_mix_sessions",
+        "audio_quality_reviews",
+        "audio_agent_runs",
+        "audio_cost_records",
+        "audio_approval_events",
+        "audio_provider_health",
+    } <= table_names
+    assert {"source_asset_ids", "voice_profile_id"} <= narration_columns
+    assert "voice_profile_id" in rights_columns
 
 
 def test_phase4_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None:
@@ -244,4 +273,5 @@ def test_phase4_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None
     assert "script_scenes" not in table_names
     assert "research_dossiers" in table_names
     assert not any(name.startswith("visual_") for name in table_names)
+    assert not any(name.startswith("audio_") for name in table_names)
     assert "script_project_id" not in job_columns

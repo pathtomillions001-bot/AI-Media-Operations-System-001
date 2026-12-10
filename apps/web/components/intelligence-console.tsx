@@ -5,6 +5,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  AudioLines,
   BadgeCheck,
   BarChart3,
   CalendarClock,
@@ -65,6 +66,7 @@ import {
   updateScoringConfiguration,
   updateTaxonomyCategory,
 } from "@/lib/api";
+import AudioProductionStudio from "@/components/audio-production-studio";
 import ResearchStudio from "@/components/research-studio";
 import ScriptStudio from "@/components/script-studio";
 import VisualProductionStudio from "@/components/visual-production-studio";
@@ -92,6 +94,7 @@ const navigation = [
   { section: "research", name: "Research Studio", icon: ShieldCheck },
   { section: "scripts", name: "Script Studio", icon: BookOpen },
   { section: "visuals", name: "Visual Production Studio", icon: Film },
+  { section: "audio", name: "Audio Production Studio", icon: AudioLines },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -126,6 +129,11 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
   visuals: {
     title: "Visual Production Studio",
     description: "Plan rights-aware visual assets and scene-level previews from approved Phase 4 scripts.",
+  },
+  audio: {
+    title: "Audio Production Studio",
+    description:
+      "Prepare narration, audition voices, and master a loudness-controlled programme with human review at every step.",
   },
   runs: {
     title: "Discovery Runs",
@@ -224,6 +232,42 @@ function AppShell({
   refreshing?: boolean;
 }) {
   const meta = sectionMeta[section];
+  const isAudio = section === "audio";
+  const isScripts = section === "scripts";
+  const isResearch = section === "research";
+  const phaseMark = isAudio
+    ? "PHASE 06 · AUDIO PRODUCTION"
+    : isScripts
+      ? "PHASE 04 · DOCUMENTARY WRITING"
+      : isResearch
+        ? "PHASE 03 · RESEARCH"
+        : "PHASE 02 · INTELLIGENCE";
+  const environmentTag = isAudio
+    ? "PHASE 06 AUDIO PRODUCTION"
+    : isScripts
+      ? "PHASE 04 DOCUMENTARY WRITING"
+      : isResearch
+        ? "PHASE 03 RESEARCH"
+        : "INTELLIGENCE DEPARTMENT";
+  const departmentEyebrow = isAudio
+    ? "AUDIO PRODUCTION DEPARTMENT"
+    : isScripts
+      ? "DOCUMENTARY WRITING DEPARTMENT"
+      : isResearch
+        ? "RESEARCH DEPARTMENT"
+        : "INTELLIGENCE DEPARTMENT";
+  const reviewState = isAudio
+    ? "Human listening required"
+    : isScripts
+      ? "Human approvals required"
+      : "Human-reviewed research";
+  const footerScope = isAudio
+    ? "PHASE 06 · GENERATION IS OPT-IN AND RIGHTS-GATED"
+    : isScripts
+      ? "PHASE 04 · NO MEDIA GENERATION OR PUBLISHING"
+      : isResearch
+        ? "PHASE 03 · NO SCRIPT OR MEDIA PRODUCTION"
+        : "PHASE 02 · NOT PRODUCTION AUTHORIZATION";
   return (
     <div className="dashboard-shell intelligence-shell">
       <aside className="sidebar">
@@ -258,7 +302,7 @@ function AppShell({
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="phase-mark"><span className="phase-dot" /><span>{section === "scripts" ? "PHASE 04 · DOCUMENTARY WRITING" : section === "research" ? "PHASE 03 · RESEARCH" : "PHASE 02 · INTELLIGENCE"}</span></div>
+          <div className="phase-mark"><span className="phase-dot" /><span>{phaseMark}</span></div>
           <div className="sidebar-version">Evidence first · human reviewed</div>
         </div>
       </aside>
@@ -269,7 +313,7 @@ function AppShell({
             <Link href="/">Workspace</Link><ChevronRight size={14} /><strong>{meta.title}</strong>
           </div>
           <div className="topbar-actions">
-            <span className="environment-tag"><span />{section === "scripts" ? "PHASE 04 DOCUMENTARY WRITING" : section === "research" ? "PHASE 03 RESEARCH" : "INTELLIGENCE DEPARTMENT"}</span>
+            <span className="environment-tag"><span />{environmentTag}</span>
             {onRefresh ? (
               <button
                 aria-label={`Refresh ${meta.title.toLowerCase()}`}
@@ -286,20 +330,20 @@ function AppShell({
         <div className="page-content">
           <section className="page-heading intelligence-page-heading">
             <div>
-              <p className="eyebrow">{section === "scripts" ? "DOCUMENTARY WRITING DEPARTMENT" : section === "research" ? "RESEARCH DEPARTMENT" : "INTELLIGENCE DEPARTMENT"} <span className="eyebrow-rule" /></p>
+              <p className="eyebrow">{departmentEyebrow} <span className="eyebrow-rule" /></p>
               <h1>{meta.title}</h1>
               <p className="page-subtitle">{meta.description}</p>
             </div>
             <div className="platform-state platform-ready">
               <span className="status-dot is-good" aria-hidden="true" />
-              <span>{section === "scripts" ? "Human approvals required" : "Human-reviewed research"}</span>
+              <span>{reviewState}</span>
             </div>
           </section>
           {children}
           <footer className="page-footer intelligence-footer">
             <span>PUBLIC / USER-SUPPLIED EVIDENCE ONLY</span>
             <span>ESTIMATES ARE LABELED · UNKNOWN IS NOT ZERO</span>
-            <span>{section === "scripts" ? "PHASE 04 · NO MEDIA GENERATION OR PUBLISHING" : section === "research" ? "PHASE 03 · NO SCRIPT OR MEDIA PRODUCTION" : "PHASE 02 · NOT PRODUCTION AUTHORIZATION"}</span>
+            <span>{footerScope}</span>
           </footer>
         </div>
       </main>
@@ -1556,6 +1600,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "research" ? <ResearchStudio /> : null}
       {currentSection === "scripts" ? <ScriptStudio /> : null}
       {currentSection === "visuals" ? <VisualProductionStudio /> : null}
+      {currentSection === "audio" ? <AudioProductionStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

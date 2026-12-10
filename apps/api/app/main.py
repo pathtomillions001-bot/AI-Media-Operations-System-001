@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
@@ -13,6 +14,7 @@ from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
 from app.api.routes import (
+    audio,
     health,
     intelligence,
     orchestration,
@@ -22,6 +24,7 @@ from app.api.routes import (
     system,
     visual,
 )
+from app.audio.worker import AudioBackgroundWorker
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.security import error_payload, is_admin_request_authorized, unauthorized_response
@@ -83,12 +86,22 @@ def create_app(
     )
     visual_service = VisualProductionService(db, runtime_settings)
     visual_workflow = VisualProductionPlanningWorkflow(visual_service)
+    audio_worker = AudioBackgroundWorker(db, runtime_settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        audio_worker_task: asyncio.Task[None] | None = None
+        if runtime_settings.audio_worker_enabled:
+            audio_worker_task = asyncio.create_task(
+                audio_worker.run_forever(), name="phase6-audio-worker"
+            )
         try:
             yield
         finally:
+            audio_worker.stop()
+            if audio_worker_task is not None:
+                with suppress(asyncio.CancelledError):
+                    await audio_worker_task
             await intelligence_service.close()
             await visual_service.close()
             if owns_registry:
@@ -103,7 +116,7 @@ def create_app(
         version=runtime_settings.app_version,
         description=(
             "AI documentary system foundation, research intelligence, Phase 4 documentary "
-            "writing, and Phase 5 visual-production operations API."
+            "writing, Phase 5 visual production, and Phase 6 audio production operations API."
         ),
         docs_url=None if runtime_settings.is_production else "/docs",
         redoc_url=None if runtime_settings.is_production else "/redoc",
@@ -120,6 +133,7 @@ def create_app(
     app.state.intelligence_service = intelligence_service
     app.state.visual_service = visual_service
     app.state.visual_workflow = visual_workflow
+    app.state.audio_worker = audio_worker
     app.state.idempotency_guard = IdempotencyGuard()
     app.state.started_at = time.monotonic()
 
@@ -254,6 +268,7 @@ def create_app(
     api_router.include_router(research.router)
     api_router.include_router(storytelling.router)
     api_router.include_router(visual.router)
+    api_router.include_router(audio.router)
     app.include_router(health.router)
     app.include_router(api_router)
     return app

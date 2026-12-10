@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowRight,
+  AudioLines,
   BadgeCheck,
   BarChart3,
   BookOpen,
@@ -66,6 +67,7 @@ const navigation = [
   { name: "Research Studio", icon: Globe2, href: "/intelligence/research", current: false },
   { name: "Script Studio", icon: BookOpen, href: "/intelligence/scripts", current: false },
   { name: "Visual Production Studio", icon: Film, href: "/intelligence/visuals", current: false },
+  { name: "Audio Production Studio", icon: AudioLines, href: "/intelligence/audio", current: false },
   { name: "Production Studio", icon: Film, href: null, current: false },
   { name: "Thumbnail Studio", icon: WandSparkles, href: null, current: false },
   { name: "Publishing Calendar", icon: CalendarDays, href: null, current: false },
@@ -527,8 +529,8 @@ export default function Dashboard() {
 
           <section className="phase-notice" aria-label="Phase four scope">
             <div className="phase-notice-icon"><TerminalSquare size={18} /></div>
-            <div><strong>Research intelligence and human-reviewed writing are enabled</strong><span>Phase 4 supports versioned documentary narration with research gates, durable workflow checkpoints, and separate human story and final approvals. Media generation, video editing, and publishing remain out of scope.</span></div>
-            <span className="phase-tag">PHASE 4 <Sparkles size={13} /></span>
+            <div><strong>Research, writing, visual, and audio production are enabled</strong><span>Phases 2–6 support evidence-linked research, versioned documentary narration with human story and final approvals, rights-aware visual previews, and gated audio mastering with listening and rights review. Publishing and distribution remain out of scope.</span></div>
+            <span className="phase-tag">PHASE 6 <Sparkles size={13} /></span>
           </section>
 
           <footer className="page-footer"><span>NEURO DOCUMENTARY AI</span><span>History · Geopolitics · World Affairs</span><span>Human-reviewed writing</span></footer>
