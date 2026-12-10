@@ -7,6 +7,7 @@ import {
   ArrowRight,
   BadgeCheck,
   BarChart3,
+  BookOpen,
   CalendarDays,
   Check,
   ChevronRight,
@@ -62,7 +63,8 @@ const navigation = [
   { name: "Discovery Runs", icon: Activity, href: "/intelligence/runs", current: false },
   { name: "Intelligence Settings", icon: Settings2, href: "/intelligence/settings", current: false },
   { name: "Content Planner", icon: CalendarDays, href: null, current: false },
-  { name: "Research Studio", icon: Globe2, href: null, current: false },
+  { name: "Research Studio", icon: Globe2, href: "/intelligence/research", current: false },
+  { name: "Script Studio", icon: BookOpen, href: "/intelligence/scripts", current: false },
   { name: "Production Studio", icon: Film, href: null, current: false },
   { name: "Thumbnail Studio", icon: WandSparkles, href: null, current: false },
   { name: "Publishing Calendar", icon: CalendarDays, href: null, current: false },
@@ -522,13 +524,13 @@ export default function Dashboard() {
             </section>
           </div>
 
-          <section className="phase-notice" aria-label="Phase two scope">
+          <section className="phase-notice" aria-label="Phase four scope">
             <div className="phase-notice-icon"><TerminalSquare size={18} /></div>
-            <div><strong>Research intelligence is enabled · editorial production remains gated</strong><span>Evidence-backed discovery, competitor watchlists, trend analysis and proposal review are available. Script production, media generation and publishing are not included in this phase.</span></div>
-            <span className="phase-tag">PHASE 2 <Sparkles size={13} /></span>
+            <div><strong>Research intelligence and human-reviewed writing are enabled</strong><span>Phase 4 supports versioned documentary narration with research gates, durable workflow checkpoints, and separate human story and final approvals. Media generation, video editing, and publishing remain out of scope.</span></div>
+            <span className="phase-tag">PHASE 4 <Sparkles size={13} /></span>
           </section>
 
-          <footer className="page-footer"><span>NEURO DOCUMENTARY AI</span><span>History · Geopolitics · World Affairs</span><span>Research intelligence</span></footer>
+          <footer className="page-footer"><span>NEURO DOCUMENTARY AI</span><span>History · Geopolitics · World Affairs</span><span>Human-reviewed writing</span></footer>
         </div>
       </main>
     </div>

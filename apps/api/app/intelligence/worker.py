@@ -17,7 +17,14 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.database.engine import Database
 from app.intelligence.service import IntelligenceService
-from app.models import DiscoveryRun, IntelligenceJob, ResearchDossier, ResearchRun
+from app.models import (
+    DiscoveryRun,
+    IntelligenceJob,
+    ResearchDossier,
+    ResearchRun,
+    ScriptProject,
+    ScriptRun,
+)
 from app.services.activity import ActivityService
 from app.services.llm.registry import build_provider_registry
 from app.services.llm.retry import LLMRouter
@@ -31,6 +38,7 @@ class JobClaim:
     job_type: str
     run_id: uuid.UUID | None
     research_dossier_id: uuid.UUID | None
+    script_project_id: uuid.UUID | None
     payload: dict[str, Any]
     attempt_count: int
     max_attempts: int
@@ -215,11 +223,41 @@ class IntelligenceWorker:
                         research_run.attempt_count = job.attempt_count
                         research_run.started_at = research_run.started_at or now
                         research_run.completed_at = None
+            if job.script_project_id is not None:
+                project = await session.get(ScriptProject, job.script_project_id)
+                if project is None or project.status in {
+                    "cancelled",
+                    "rejected",
+                    "approved",
+                    "paused",
+                    "awaiting_story_approval",
+                    "awaiting_final_approval",
+                    "awaiting_research",
+                }:
+                    job.status = (
+                        "cancelled"
+                        if project is None
+                        or project.status in {"cancelled", "rejected", "approved"}
+                        else "completed"
+                    )
+                    job.completed_at = now
+                    job.lease_until = None
+                    job.locked_by = None
+                    await session.commit()
+                    return None
+                if project.active_run_id is not None:
+                    script_run = await session.get(ScriptRun, project.active_run_id)
+                    if script_run is not None:
+                        script_run.status = "running"
+                        script_run.attempt_count = job.attempt_count
+                        script_run.started_at = script_run.started_at or now
+                        script_run.completed_at = None
             claim = JobClaim(
                 job_id=job.id,
                 job_type=job.job_type,
                 run_id=job.run_id,
                 research_dossier_id=job.research_dossier_id,
+                script_project_id=job.script_project_id,
                 payload=dict(job.payload or {}),
                 attempt_count=job.attempt_count,
                 max_attempts=job.max_attempts,
@@ -249,6 +287,10 @@ class IntelligenceWorker:
             await self.service.generate_proposals(
                 candidate_id=candidate_id, limit=min(max(limit, 1), 20)
             )
+            return
+        if claim.job_type == "script_development":
+            project_id = claim.script_project_id or uuid.UUID(str(claim.payload["project_id"]))
+            await self.service.storytelling.workflow.execute(project_id)
             return
         raise ValueError(f"Unsupported intelligence job type: {claim.job_type}")
 
@@ -323,6 +365,23 @@ class IntelligenceWorker:
                     if research_run is not None:
                         research_run.status = "paused"
                         research_run.completed_at = None
+            if claim.script_project_id is not None:
+                project = await session.get(ScriptProject, claim.script_project_id)
+                script_run = (
+                    await session.get(ScriptRun, project.active_run_id)
+                    if project is not None and project.active_run_id
+                    else None
+                )
+                if project is None or project.status in {"cancelled", "rejected"}:
+                    job.status = "cancelled"
+                    job.completed_at = now
+                    if script_run is not None:
+                        script_run.status = "cancelled"
+                        script_run.current_node = "cancelled"
+                        script_run.completed_at = now
+                elif project.status == "paused" and script_run is not None:
+                    script_run.status = "paused"
+                    script_run.completed_at = None
             await session.commit()
 
     async def _fail_or_retry(self, claim: JobClaim, category: str, safe_message: str) -> None:
@@ -341,8 +400,18 @@ class IntelligenceWorker:
                 if claim.research_dossier_id is not None
                 else None
             )
-            cancelled = (run is not None and run.status in {"cancelled", "cancelling"}) or (
-                research_dossier is not None and research_dossier.status == "cancelled"
+            script_project = (
+                await session.get(ScriptProject, claim.script_project_id)
+                if claim.script_project_id is not None
+                else None
+            )
+            cancelled = (
+                (run is not None and run.status in {"cancelled", "cancelling"})
+                or (research_dossier is not None and research_dossier.status == "cancelled")
+                or (
+                    script_project is not None
+                    and script_project.status in {"cancelled", "rejected", "approved"}
+                )
             )
             job.status = "cancelled" if cancelled else "retrying" if should_retry else "failed"
             job.error_category = category[:80]
@@ -402,6 +471,34 @@ class IntelligenceWorker:
                     research_run.error_summary = research_errors
                     if cancelled or not should_retry:
                         research_run.completed_at = now
+            if claim.script_project_id is not None:
+                project = script_project
+                script_run = (
+                    await session.get(ScriptRun, project.active_run_id)
+                    if project is not None and project.active_run_id
+                    else None
+                )
+                if project is not None and not cancelled:
+                    project.status = "retrying" if should_retry else "failed"
+                    project.error_summary = {
+                        "category": category[:80],
+                        "message": safe_message[:300],
+                    }
+                    project.updated_at = now
+                if script_run is not None:
+                    script_run.status = (
+                        "cancelled" if cancelled else "retrying" if should_retry else "failed"
+                    )
+                    script_run.attempt_count = claim.attempt_count
+                    script_errors = dict(script_run.error_summary or {})
+                    recent_script_errors = list(script_errors.get("errors", []))
+                    recent_script_errors.append(
+                        {"category": category[:80], "message": safe_message[:300]}
+                    )
+                    script_errors["errors"] = recent_script_errors[-10:]
+                    script_run.error_summary = script_errors
+                    if cancelled or not should_retry:
+                        script_run.completed_at = now
             await session.commit()
 
 

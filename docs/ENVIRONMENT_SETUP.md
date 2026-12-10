@@ -31,7 +31,7 @@ Copy `.env.example` to `.env` at the repository root for local Compose. `.env` i
 | `LLM_REQUEST_TIMEOUT`, `LLM_MAX_RETRIES`, `LLM_RETRY_BACKOFF_SECONDS` | Bounded provider request/retry behavior. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | Optional OpenAI credentials, model, and compatible API endpoint. |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | Optional OpenAI-compatible Ollama endpoint, model, and hosted endpoint key. |
-| `DIAGNOSTIC_CONTENT_LOGGING` | Reserved setting; Phase 2 does not log full source bodies, prompts, or responses. |
+| `DIAGNOSTIC_CONTENT_LOGGING` | Reserved setting; operational logging does not persist full source bodies, prompts, or responses. |
 
 ## Phase 2 research and worker variables
 
@@ -64,6 +64,18 @@ Copy `.env.example` to `.env` at the repository root for local Compose. `.env` i
 | `RESEARCH_MAX_MODEL_CALLS`, `RESEARCH_MODEL_TOKEN_BUDGET`, `RESEARCH_MAX_AGENT_OUTPUT_TOKENS` | Per-dossier model call and reported token budgets. Model processing is opt-in per dossier and defaults off. |
 
 Phase 3 connector use is opt-in per dossier. Connector credentials stay server-side; provider billing and quotas are separate from these application limits. See [`PHASE_3_IMPLEMENTATION.md`](PHASE_3_IMPLEMENTATION.md) for collection boundaries, readiness gates, quote/provenance handling, and non-production scope.
+
+## Phase 4 documentary-writing variables
+
+| Variable | Purpose |
+|---|---|
+| `SCRIPT_DEFAULT_RUNTIME_MINUTES`, `SCRIPT_WORDS_PER_MINUTE` | Runtime and script word-allocation defaults. |
+| `SCRIPT_MAX_RUNTIME_MINUTES`, `SCRIPT_MAX_CHAPTERS` | Server-side ceilings for project runtime and chapter count. |
+| `SCRIPT_MAX_REVISION_ATTEMPTS` | Maximum new script/narrative versions per project. |
+| `SCRIPT_MAX_MODEL_CALLS`, `SCRIPT_MODEL_OUTPUT_TOKEN_BUDGET`, `SCRIPT_MAX_OUTPUT_TOKENS` | Per-run model-call, aggregate reserved output-token, and per-agent output ceilings. |
+| `SCRIPT_MAX_CONTEXT_CHARS` | Maximum bounded research context supplied to writing agents. |
+
+Phase 4 projects require explicit model-processing consent; both the schema and Script Studio default it off. This setting controls whether the workflow may send bounded proposal/dossier context to the configured model provider. It does not replace provider account quota, billing, data-retention, or privacy terms. See [`PHASE_4_IMPLEMENTATION.md`](PHASE_4_IMPLEMENTATION.md) for checkpoints, approvals, versioning, and writing safeguards.
 
 ## Platform placement
 

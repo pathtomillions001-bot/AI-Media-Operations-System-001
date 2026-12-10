@@ -20,6 +20,7 @@ class IntelligenceJob(Base):
         Index("ix_intelligence_jobs_claim", "status", "available_at", "lease_until"),
         Index("ix_intelligence_jobs_created", "created_at"),
         Index("ix_intelligence_jobs_research_dossier", "research_dossier_id", "status"),
+        Index("ix_intelligence_jobs_script_project", "script_project_id", "status"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -30,6 +31,9 @@ class IntelligenceJob(Base):
     )
     research_dossier_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("research_dossiers.id", ondelete="SET NULL"), nullable=True
+    )
+    script_project_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("script_projects.id", ondelete="SET NULL"), nullable=True
     )
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

@@ -12,6 +12,7 @@ const sections = new Set([
   "trends",
   "proposals",
   "research",
+  "scripts",
   "runs",
   "settings",
 ]);

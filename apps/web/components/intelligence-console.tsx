@@ -15,6 +15,7 @@ import {
   ExternalLink,
   FileCheck2,
   Filter,
+  BookOpen,
   Gauge,
   Globe2,
   LoaderCircle,
@@ -64,6 +65,7 @@ import {
   updateTaxonomyCategory,
 } from "@/lib/api";
 import ResearchStudio from "@/components/research-studio";
+import ScriptStudio from "@/components/script-studio";
 import type {
   Competitor,
   CompetitorAnalysis,
@@ -86,6 +88,7 @@ const navigation = [
   { section: "trends", name: "Trend Explorer", icon: BarChart3 },
   { section: "proposals", name: "Proposal Review", icon: FileCheck2 },
   { section: "research", name: "Research Studio", icon: ShieldCheck },
+  { section: "scripts", name: "Script Studio", icon: BookOpen },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -112,6 +115,10 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
   research: {
     title: "Research Studio",
     description: "Build bounded, provenance-aware dossiers from human-approved Phase 2 proposals.",
+  },
+  scripts: {
+    title: "Script Studio",
+    description: "Develop evidence-linked documentary narration with durable checkpoints and required human approvals.",
   },
   runs: {
     title: "Discovery Runs",
@@ -244,7 +251,7 @@ function AppShell({
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="phase-mark"><span className="phase-dot" /><span>{section === "research" ? "PHASE 03 · RESEARCH" : "PHASE 02 · INTELLIGENCE"}</span></div>
+          <div className="phase-mark"><span className="phase-dot" /><span>{section === "scripts" ? "PHASE 04 · DOCUMENTARY WRITING" : section === "research" ? "PHASE 03 · RESEARCH" : "PHASE 02 · INTELLIGENCE"}</span></div>
           <div className="sidebar-version">Evidence first · human reviewed</div>
         </div>
       </aside>
@@ -255,7 +262,7 @@ function AppShell({
             <Link href="/">Workspace</Link><ChevronRight size={14} /><strong>{meta.title}</strong>
           </div>
           <div className="topbar-actions">
-            <span className="environment-tag"><span />{section === "research" ? "PHASE 03 RESEARCH" : "INTELLIGENCE DEPARTMENT"}</span>
+            <span className="environment-tag"><span />{section === "scripts" ? "PHASE 04 DOCUMENTARY WRITING" : section === "research" ? "PHASE 03 RESEARCH" : "INTELLIGENCE DEPARTMENT"}</span>
             {onRefresh ? (
               <button
                 aria-label={`Refresh ${meta.title.toLowerCase()}`}
@@ -272,20 +279,20 @@ function AppShell({
         <div className="page-content">
           <section className="page-heading intelligence-page-heading">
             <div>
-              <p className="eyebrow">INTELLIGENCE DEPARTMENT <span className="eyebrow-rule" /></p>
+              <p className="eyebrow">{section === "scripts" ? "DOCUMENTARY WRITING DEPARTMENT" : section === "research" ? "RESEARCH DEPARTMENT" : "INTELLIGENCE DEPARTMENT"} <span className="eyebrow-rule" /></p>
               <h1>{meta.title}</h1>
               <p className="page-subtitle">{meta.description}</p>
             </div>
             <div className="platform-state platform-ready">
               <span className="status-dot is-good" aria-hidden="true" />
-              <span>Human-reviewed research</span>
+              <span>{section === "scripts" ? "Human approvals required" : "Human-reviewed research"}</span>
             </div>
           </section>
           {children}
           <footer className="page-footer intelligence-footer">
             <span>PUBLIC / USER-SUPPLIED EVIDENCE ONLY</span>
             <span>ESTIMATES ARE LABELED · UNKNOWN IS NOT ZERO</span>
-            <span>{section === "research" ? "PHASE 03 · NO SCRIPT OR MEDIA PRODUCTION" : "PHASE 02 · NOT PRODUCTION AUTHORIZATION"}</span>
+            <span>{section === "scripts" ? "PHASE 04 · NO MEDIA GENERATION OR PUBLISHING" : section === "research" ? "PHASE 03 · NO SCRIPT OR MEDIA PRODUCTION" : "PHASE 02 · NOT PRODUCTION AUTHORIZATION"}</span>
           </footer>
         </div>
       </main>
@@ -1531,7 +1538,7 @@ function IntelligenceSettings() {
 export default function IntelligenceConsole({ section }: { section: string }) {
   if (!navigation.some((item) => item.section === section)) return null;
   const currentSection = section as IntelligenceSection;
-  const refreshableSections: IntelligenceSection[] = ["opportunities", "competitors", "trends", "proposals", "runs"];
+  const refreshableSections: IntelligenceSection[] = ["opportunities", "competitors", "trends", "proposals", "scripts", "runs"];
   const refresh = () => window.dispatchEvent(new CustomEvent("intelligence-refresh"));
   return (
     <AppShell section={currentSection} onRefresh={refreshableSections.includes(currentSection) ? refresh : undefined}>
@@ -1540,6 +1547,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "trends" ? <TrendExplorer /> : null}
       {currentSection === "proposals" ? <ProposalReview /> : null}
       {currentSection === "research" ? <ResearchStudio /> : null}
+      {currentSection === "scripts" ? <ScriptStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

@@ -88,6 +88,17 @@ class Settings(BaseSettings):
     research_model_token_budget: int = Field(default=6000, ge=0, le=30000)
     research_max_agent_output_tokens: int = Field(default=1000, ge=128, le=2000)
 
+    # Phase 4 script generation is bounded by project configuration and run limits.
+    script_default_runtime_minutes: int = Field(default=15, ge=1, le=120)
+    script_words_per_minute: int = Field(default=135, ge=80, le=220)
+    script_max_runtime_minutes: int = Field(default=60, ge=1, le=180)
+    script_max_chapters: int = Field(default=12, ge=2, le=30)
+    script_max_revision_attempts: int = Field(default=2, ge=0, le=5)
+    script_max_model_calls: int = Field(default=24, ge=1, le=60)
+    script_model_output_token_budget: int = Field(default=30000, ge=1024, le=100000)
+    script_max_output_tokens: int = Field(default=6000, ge=512, le=12000)
+    script_max_context_chars: int = Field(default=50000, ge=5000, le=150000)
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)

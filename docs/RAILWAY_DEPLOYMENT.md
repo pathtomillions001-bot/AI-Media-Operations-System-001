@@ -34,7 +34,7 @@ Railway private networking can keep web-to-API and app-to-database/cache traffic
 
 ## Storage scope
 
-PostgreSQL stores relational state, source provenance, discovery checkpoints, job leases, and configuration. Redis is for cache/readiness; durable jobs are in PostgreSQL. The current phase does not persist generated media files. Define a persistent asset, backup, and delivery strategy when Phase 3 introduces media; do not store large binary assets in relational rows or ephemeral container filesystems.
+PostgreSQL stores relational state, source provenance, discovery/research/writing checkpoints, script versions, job leases, and configuration. Redis is for cache/readiness; durable jobs are in PostgreSQL. Phase 4 stores structured scripts and textual scene concepts, not generated media files. If a later scope adds media assets, define persistent storage, backup, and delivery separately; do not store large binary assets in relational rows or ephemeral container filesystems.
 
 ## Verify
 

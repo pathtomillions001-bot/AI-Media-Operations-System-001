@@ -11,7 +11,7 @@ Browser
                  Railway Redis (cache) ─────┘
 ```
 
-This keeps all first-party app services and data services in one platform. The app does not require Vercel or Supabase. OpenAI/Ollama, Tavily, and YouTube remain optional third-party provider integrations, not hosting requirements. Phase 3 media-file storage is not implemented; decide its storage, backup, and delivery needs when that scope is defined rather than treating PostgreSQL as a media bucket.
+This keeps all first-party app services and data services in one platform. The app does not require Vercel or Supabase. OpenAI/Ollama, Tavily, and YouTube remain optional third-party provider integrations, not hosting requirements. Phase 4 stores script and scene-plan records but does not create media files. If media storage is added in a future scope, decide its storage, backup, and delivery needs rather than treating PostgreSQL as a media bucket.
 
 ## Deploy in order
 

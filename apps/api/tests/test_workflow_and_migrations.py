@@ -169,5 +169,67 @@ def test_alembic_upgrade_creates_foundation_tables(tmp_path: Path) -> None:
         "workflow_runs",
         "ai_request_logs",
         "system_audit_events",
+        "script_projects",
+        "script_runs",
+        "script_versions",
+        "script_supplemental_research_requests",
         "alembic_version",
     } <= table_names
+
+
+def test_phase4_migration_downgrade_is_sqlite_compatible(tmp_path: Path) -> None:
+    database_path = tmp_path / "phase4-migration.sqlite3"
+    url = f"sqlite+aiosqlite:///{database_path}"
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = url
+    environment["ENVIRONMENT"] = "test"
+    upgrade = subprocess.run(
+        [sys.executable, "-m", "alembic", "-c", "apps/api/alembic.ini", "upgrade", "head"],
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert upgrade.returncode == 0, upgrade.stdout + upgrade.stderr
+
+    with sqlite3.connect(database_path) as connection:
+        table_names = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        job_columns = {row[1] for row in connection.execute("PRAGMA table_info(intelligence_jobs)")}
+    assert "script_projects" in table_names
+    assert "script_scenes" in table_names
+    assert "script_project_id" in job_columns
+
+    downgrade = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "alembic",
+            "-c",
+            "apps/api/alembic.ini",
+            "downgrade",
+            "5d0a9c47f2b1",
+        ],
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert downgrade.returncode == 0, downgrade.stdout + downgrade.stderr
+
+    with sqlite3.connect(database_path) as connection:
+        table_names = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        job_columns = {row[1] for row in connection.execute("PRAGMA table_info(intelligence_jobs)")}
+    assert "script_projects" not in table_names
+    assert "script_scenes" not in table_names
+    assert "research_dossiers" in table_names
+    assert "script_project_id" not in job_columns

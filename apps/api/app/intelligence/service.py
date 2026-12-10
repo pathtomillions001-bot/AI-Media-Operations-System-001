@@ -199,9 +199,11 @@ class IntelligenceService:
         )
         from app.intelligence.research_service import ResearchService
         from app.intelligence.workflow import DiscoveryWorkflow
+        from app.storytelling.service import DocumentaryScriptService
 
         self.workflow = DiscoveryWorkflow(self, llm_router=llm_router)
         self.research = ResearchService(self, llm_router)
+        self.storytelling = DocumentaryScriptService(self, llm_router)
 
     async def bootstrap(self) -> None:
         if self._bootstrapped:

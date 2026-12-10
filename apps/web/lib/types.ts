@@ -673,6 +673,263 @@ export interface ResearchExport {
   markdown: string;
 }
 
+export type ScriptProjectStatus =
+  | "draft"
+  | "queued"
+  | "running"
+  | "paused"
+  | "awaiting_story_approval"
+  | "awaiting_final_approval"
+  | "awaiting_research"
+  | "requires_correction"
+  | "blocked_research"
+  | "failed"
+  | "approved"
+  | "rejected"
+  | "cancelled"
+  | string;
+
+export interface ScriptProjectConfig {
+  target_runtime_minutes: number;
+  narrative_preference: string;
+  complexity: "accessible" | "balanced" | "advanced";
+  audience_familiarity: "new_to_subject" | "some_context" | "well_informed";
+  tone: "measured" | "cinematic" | "investigative" | "educational" | "reflective";
+  detail_level: "concise" | "balanced" | "detailed";
+  target_audience: string;
+  historical_scope: string;
+  geographic_scope: string;
+  preferred_chapter_count: number;
+  language: string;
+  words_per_minute: number | null;
+  allow_model_processing: boolean;
+}
+
+export interface ScriptProject {
+  id: string;
+  proposal_id: string;
+  research_dossier_id: string;
+  title: string;
+  status: ScriptProjectStatus;
+  current_node: string | null;
+  progress: number;
+  config: ScriptProjectConfig;
+  research_readiness: string;
+  research_cutoff_at: string;
+  active_run_id: string | null;
+  active_version_id: string | null;
+  version_number: number;
+  integrity_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScriptProjectList {
+  items: ScriptProject[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ScriptRun {
+  id: string;
+  run_number: number;
+  status: string;
+  current_node: string | null;
+  progress: number;
+  stage_status: Record<string, string>;
+  attempt_count: number;
+  model_call_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  error_summary: Record<string, unknown>;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface ScriptNarrationBlock {
+  id: string;
+  block_key: string;
+  order_index: number;
+  text: string;
+  delivery_notes: string;
+  scene_ids: string[];
+  word_count: number;
+  claim_ids: string[];
+  qualifications: string[];
+}
+
+export interface ScriptChapter {
+  id: string;
+  chapter_key: string;
+  order_index: number;
+  title: string;
+  purpose: string;
+  opening_question: string;
+  ending: string;
+  estimated_duration_seconds: number;
+  word_allocation: number;
+  scene_ids: string[];
+  narration_blocks: ScriptNarrationBlock[];
+  claim_ids: string[];
+}
+
+export interface ScriptScene {
+  id: string;
+  scene_key: string;
+  chapter_id: string;
+  chapter_key: string;
+  order_index: number;
+  title: string;
+  purpose: string;
+  narration_block_ids: string[];
+  visual_intention: string;
+  visual_category: string;
+  estimated_duration_seconds: number;
+  claim_ids: string[];
+  factual_constraints: string[];
+  animation_opportunities: Array<Record<string, unknown>>;
+  transition: string;
+}
+
+export interface ScriptVersion {
+  id: string;
+  project_id: string;
+  version_number: number;
+  status: string;
+  title: string;
+  central_question: string;
+  narrative_approach: string;
+  intended_runtime_minutes: number;
+  word_count: number;
+  estimated_runtime_minutes: number;
+  narrative_brief: Record<string, unknown>;
+  architecture: Record<string, unknown>;
+  retention_blueprint: Record<string, unknown>;
+  integrity_report: Record<string, unknown>;
+  revision_notes: string | null;
+  content_hash: string;
+  created_at: string;
+  approved_at: string | null;
+  chapters: ScriptChapter[];
+  scenes: ScriptScene[];
+}
+
+export interface ScriptAgentRun {
+  id: string;
+  agent_name: string;
+  status: string;
+  analysis_method: string;
+  prompt_version: string;
+  provider: string | null;
+  model: string | null;
+  output: Record<string, unknown>;
+  warning_codes: string[];
+  input_tokens: number;
+  output_tokens: number;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface ScriptApprovalEvent {
+  id: string;
+  checkpoint: string;
+  action: string;
+  note: string;
+  version_id: string | null;
+  created_at: string;
+}
+
+export type ScriptResearchResolutionType = "evidence_added" | "claim_qualified" | "claim_removed";
+
+export interface ScriptResearchRequest {
+  id: string;
+  project_id: string;
+  dossier_id: string;
+  version_id: string | null;
+  claim_id: string | null;
+  chapter_key: string | null;
+  request_text: string;
+  status: string;
+  resolution_type: ScriptResearchResolutionType | null;
+  resolution_note: string | null;
+  related_claim_ids: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScriptProjectDetail {
+  project: ScriptProject;
+  proposal: Record<string, unknown>;
+  research_readiness: Record<string, unknown>;
+  latest_run: ScriptRun | null;
+  active_version: ScriptVersion | null;
+  versions: ScriptVersion[];
+  agents: ScriptAgentRun[];
+  approvals: ScriptApprovalEvent[];
+  research_requests: ScriptResearchRequest[];
+  editorial_review: Record<string, unknown>;
+  claim_coverage: Record<string, unknown>;
+}
+
+export interface ScriptActionResult {
+  project: ScriptProject;
+  message: string;
+}
+
+export interface ScriptExport {
+  filename: string;
+  media_type: string;
+  content: Record<string, unknown>;
+}
+
+export interface ScriptProjectCreate {
+  proposal_id: string;
+  research_dossier_id: string;
+  title?: string;
+  config: Partial<ScriptProjectConfig>;
+}
+
+export interface ScriptNarrativeRevision {
+  central_question?: string | null;
+  narrative_approach?: string | null;
+  premise?: string | null;
+  thesis?: string | null;
+  chapters?: Array<Record<string, unknown>> | null;
+  revision_note: string;
+}
+
+export interface ScriptRevisionBlockChange {
+  block_id: string;
+  text: string;
+  delivery_notes?: string | null;
+  claim_ids?: string[] | null;
+  qualifications?: string[] | null;
+}
+
+export interface ScriptRevision {
+  base_version_id: string;
+  changes: ScriptRevisionBlockChange[];
+  revision_notes: string;
+}
+
+export interface ScriptResearchRequestCreate {
+  request_text: string;
+  claim_id?: string | null;
+  chapter_key?: string | null;
+  version_id?: string | null;
+  resolution_type?: ScriptResearchResolutionType | null;
+  resolution_note?: string | null;
+  related_claim_ids?: string[];
+}
+
+export interface ScriptResearchResolution {
+  resolution_type: ScriptResearchResolutionType;
+  resolution_note: string;
+  related_claim_ids: string[];
+}
+
 export interface ResearchSourceCreate {
   title: string;
   url: string | null;

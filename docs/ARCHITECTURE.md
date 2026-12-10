@@ -9,7 +9,7 @@ Browser
   └─ Railway Web: Next.js dashboard + authenticated same-origin BFF
        └─ Railway private network
             └─ Railway API (FastAPI)
-                 ├─ Railway PostgreSQL: operational + intelligence state
+                 ├─ Railway PostgreSQL: operational, research, and writing state
                  └─ Railway Redis: cache/readiness
 
 Railway intelligence-worker ── PostgreSQL job leases/checkpoints + Redis cache
@@ -17,11 +17,11 @@ Railway intelligence-worker ── PostgreSQL job leases/checkpoints + Redis cac
 
 - **API (`apps/api`)** owns configuration, validated operations, provider/connector clients, orchestration, and database access.
 - **Web (`apps/web`)** owns the dashboard and authenticated same-origin backend-for-frontend (BFF). Browser JavaScript never calls `localhost`, receives `ADMIN_API_TOKEN`, or connects directly to PostgreSQL.
-- **PostgreSQL** owns foundation activity plus durable intelligence sources, runs/checkpoints, jobs, scores, proposals, schedules, usage, and retention timestamps. Alembic is the only schema migration authority.
+- **PostgreSQL** owns foundation activity plus durable intelligence sources, research dossiers, writing projects/versions, runs/checkpoints, jobs, scores, proposals, schedules, usage, and retention timestamps. Alembic is the only schema migration authority.
 - **Redis** supports readiness/cache. Durable work is stored in PostgreSQL with leases and retries; Redis is not the job system of record.
 - **Worker** is a distinct long-lived process (`python -m app.intelligence.worker`). It runs on Railway, not as a Vercel serverless function.
 
-The all-Railway topology is the recommended target for the current Phase 3 research app. The existing Vercel config and Supabase connection support are optional alternatives; neither is required. If the web app is moved off Railway, it must call an API origin reachable from that host and the token stays server-side.
+The all-Railway topology is the recommended target for the current Phase 4 research-and-writing app. The existing Vercel config and Supabase connection support are optional alternatives; neither is required. If the web app is moved off Railway, it must call an API origin reachable from that host and the token stays server-side.
 
 ## Request and security flow
 
@@ -73,9 +73,19 @@ The research graph persists checkpoints and control flags in `ResearchRun.state_
 
 See [`PHASE_3_IMPLEMENTATION.md`](PHASE_3_IMPLEMENTATION.md) for the connectors, data model, gate criteria, application defaults, API surface, and test scope.
 
+## Phase 4 documentary writing
+
+Phase 4 is implemented in `app/storytelling/agents.py`, `app/storytelling/workflow.py`, `app/storytelling/service.py`, and the protected `/api/v1/scripts` router. It consumes only a human-approved Phase 2 proposal linked to a completed, human-reviewed, ready Phase 3 dossier. The workflow rechecks readiness before execution and when context is reloaded; model processing is disabled by default and must be explicitly enabled per project before project creation and start.
+
+The existing intelligence worker dispatches `script_development` jobs using PostgreSQL leases. `ScriptRun.state_json` and `stage_status` retain workflow checkpoints, model-budget counters, and completed durable work. The sequence runs bounded research synthesis, narrative architecture, retention planning, a human story-approval checkpoint, chapter-by-chapter narration, textual scene planning, editorial voice review, integrity checks, and version persistence. Worker pause/cancel controls are checked at stage boundaries. Workflow outputs and approvals are stored against immutable numbered versions; revisions create a new version and rerun affected editorial/integrity stages.
+
+`Script Studio` (`/intelligence/scripts`) displays the readiness gate, durable run status, script versions, claim references/qualifications, editorial findings, integrity coverage, supplemental research requests, and textual scene concepts. A human story approval is required before narration; a separate final approval is required after integrity and editorial checks. Major/critical defects and open research requests block final approval. Export is structured JSON. No media assets are generated or stored, and no publishing/production job is created.
+
+Phase 4 integrity/coverage checks are process safeguards, not source authentication or historical-truth certification. See [`PHASE_4_IMPLEMENTATION.md`](PHASE_4_IMPLEMENTATION.md) for configuration limits, persistence models, API routes, and test coverage.
+
 ## Persistence and privacy
 
-Alembic revisions create and evolve the Phase 1 foundation, Phase 2 intelligence tables, and Phase 3 research dossier tables. Application startup never runs `metadata.create_all()`. Railway's API service owns `alembic upgrade head`; verify that migration before starting the worker. Production database connection pool limits are configurable to fit the Railway PostgreSQL connection budget; if using another host such as Supabase, tune them for that service's connection limit. Supabase-style `sslmode` URI options are normalized for asyncpg.
+Alembic revisions create and evolve the Phase 1 foundation, Phase 2 intelligence tables, Phase 3 research dossier tables, and Phase 4 documentary-writing tables. Application startup never runs `metadata.create_all()`. Railway's API service owns `alembic upgrade head`; verify that migration before starting the worker. Production database connection pool limits are configurable to fit the Railway PostgreSQL connection budget; if using another host such as Supabase, tune them for that service's connection limit. Supabase-style `sslmode` URI options are normalized for asyncpg.
 
 API/provider secrets are not stored in application rows. Source excerpts and public metadata have configured retention limits. Provider quota limits and any external API costs remain subject to the upstream provider's current terms and account limits.
 

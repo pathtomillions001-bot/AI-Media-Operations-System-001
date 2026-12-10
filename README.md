@@ -1,6 +1,6 @@
 # Neuro Documentary AI
 
-A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phase 1 foundations, Phase 2 research intelligence, and Phase 3 human-reviewed research dossiers are implemented.** The current scope supports evidence-aware discovery, bounded source research, and review; it does not generate finished scripts, media, or published documentaries.
+A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phases 1–4 are implemented:** foundations, research intelligence, human-reviewed research dossiers, and durable documentary-writing operations. Phase 4 creates versioned narration and textual scene concepts behind research gates and human approvals; it does not generate media or publish documentaries.
 
 ## Current capabilities
 
@@ -9,11 +9,12 @@ A responsible AI documentary research and operations system focused on history, 
 - Phase 2 intelligence console: Opportunity Radar, Competitor Observatory, Trend Explorer, Proposal Review, Discovery Runs, and Intelligence Settings.
 - Durable Phase 2 discovery with PostgreSQL checkpoints/jobs, leases, bounded retries, cancellation, source provenance, retention, evidence-aware scores, and reviewable proposals.
 - Phase 3 Research Studio: dossiers linked only to human-approved proposals, opt-in bounded connectors/model processing, provenance and claim/citation ledgers, chronology, process gates, human review, and Markdown export.
+- Phase 4 Script Studio: readiness-gated writing projects, default-off per-project model consent, durable job/checkpoint execution, a separate human story-approval checkpoint, chapter narration with claim links/qualifications, textual scene concepts, integrity review, supplemental research requests, immutable versions, and final human approval/export.
 - Optional Tavily web search, OpenAlex/LOC/Smithsonian catalog sources, official YouTube Data API v3 public metadata, embeddings, and manual research inputs. Meta/TikTok stay disabled until eligible authorization is confirmed.
 - Separate long-running intelligence worker; migrations managed by Alembic.
 - Docker Compose development stack and Railway service configurations for the web, API, and worker, alongside Railway PostgreSQL/Redis services.
 
-**Not included:** automated certification of historical truth, documentary script production, media generation/editing, publishing, or growth analytics. Phase 2 scores/proposals and Phase 3 readiness gates are decision support and process checks—not verified truth or platform-wide audience estimates.
+**Not included:** automated certification of historical truth, media generation/editing, publishing, or growth analytics. Phase 2 scores/proposals, Phase 3 readiness gates, and Phase 4 integrity checks are decision support and process controls—not verified truth or platform-wide audience estimates. Phase 4 produces writing drafts only; human editors must review sources, claims, rights, and qualifications.
 
 ## Railway-first deployment
 
@@ -25,7 +26,7 @@ Browser → Railway Web (Next.js dashboard + signed-session BFF)
                    └─ Railway intelligence-worker
 ```
 
-For the current application, Railway can host all first-party web/API/worker services and the PostgreSQL/Redis services they need; **Vercel and Supabase are not required**. Keep the API private when only the Railway web service calls it. The web proxy keeps the admin token server-side. OpenAI/Ollama, Tavily, and YouTube remain optional external provider integrations. Phase 3 media-file storage is not implemented; choose its persistence/backup/delivery design when those requirements are defined.
+For the current application, Railway can host all first-party web/API/worker services and the PostgreSQL/Redis services they need; **Vercel and Supabase are not required**. Keep the API private when only the Railway web service calls it. The web proxy keeps the admin token server-side. OpenAI/Ollama, Tavily, and YouTube remain optional external provider integrations. Phase 4 stores structured scripts and scene concepts in PostgreSQL but does not store generated media files; define persistent asset storage, backup, and delivery separately if that scope is added.
 
 See [Railway-first deployment](docs/DEPLOYMENT_GUIDE.md) and the [Railway service setup](docs/RAILWAY_DEPLOYMENT.md). Optional [Vercel](docs/VERCEL_DEPLOYMENT.md) and [Supabase](docs/SUPABASE_DEPLOYMENT.md) guides/configs are retained if you later prefer separate platforms. No live deployment or credentialed provider call has been made from this workspace.
 
@@ -46,14 +47,15 @@ apps/
     app/connectors/      # search, public catalog, document extraction and optional-platform boundaries
     app/core/            # settings, safe structured logs and admin protection
     app/database/        # async engine/session lifecycle
-    app/intelligence/    # Phase 2 discovery and Phase 3 checkpointed research dossier workflows
-    app/models/          # foundation and intelligence tables
+    app/intelligence/    # Phase 2 discovery and Phase 3/4 durable research and writing workers
+    app/storytelling/    # Phase 4 research-to-narrative agents and script workflow
+    app/models/          # foundation, intelligence, and storytelling tables
     app/services/        # activity, readiness and LLM provider routing
     alembic/             # authoritative versioned schema migrations
     tests/               # pytest suite with mocked providers and SQLite test DB
   web/
-    app/                 # dashboard, intelligence/research sections and same-origin proxy
-    components/          # system dashboard, intelligence console and Research Studio
+    app/                 # dashboard, intelligence/research/script sections and same-origin proxy
+    components/          # dashboard, intelligence console, Research Studio, and Script Studio
     lib/                 # typed API client and signed dashboard sessions
     tests/               # Vitest / Testing Library
     vercel.json          # optional Vercel build configuration
@@ -139,5 +141,6 @@ The suite uses deterministic mocks, SQLite, and fake Redis where appropriate. It
 - [Phase 1 foundation](docs/PHASE_1_IMPLEMENTATION.md)
 - [Phase 2 intelligence implementation](docs/PHASE_2_IMPLEMENTATION.md)
 - [Phase 3 research dossier implementation](docs/PHASE_3_IMPLEMENTATION.md)
+- [Phase 4 documentary-writing implementation](docs/PHASE_4_IMPLEMENTATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)

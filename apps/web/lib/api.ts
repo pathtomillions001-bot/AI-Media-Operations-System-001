@@ -34,6 +34,18 @@ import type {
   ResearchSourceRecord,
   ResearchSourceUpdate,
   Schedule,
+  ScriptActionResult,
+  ScriptExport,
+  ScriptNarrativeRevision,
+  ScriptProject,
+  ScriptProjectCreate,
+  ScriptProjectDetail,
+  ScriptProjectList,
+  ScriptResearchRequest,
+  ScriptResearchRequestCreate,
+  ScriptResearchResolution,
+  ScriptRevision,
+  ScriptVersion,
   ScoringConfiguration,
   SourceList,
   SystemOverview,
@@ -450,4 +462,127 @@ export function reviewResearchDossier(
 
 export function exportResearchDossier(dossierId: string): Promise<ResearchExport> {
   return request(`/api/v1/research/dossiers/${encodeURIComponent(dossierId)}/export`);
+}
+
+export function listScriptProjects(options: {
+  limit?: number;
+  offset?: number;
+  status?: string;
+} = {}): Promise<ScriptProjectList> {
+  return request(
+    `/api/v1/scripts/projects${queryString({
+      limit: options.limit ?? 50,
+      offset: options.offset ?? 0,
+      status: options.status,
+    })}`,
+  );
+}
+
+export function createScriptProject(payload: ScriptProjectCreate): Promise<ScriptProject> {
+  return mutate("/api/v1/scripts/projects", "POST", payload);
+}
+
+export function getScriptProject(projectId: string): Promise<ScriptProjectDetail> {
+  return request(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}`);
+}
+
+export function startScriptProject(projectId: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/start`, "POST");
+}
+
+export function approveNarrative(projectId: string, note: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/narrative/approve`, "POST", { note });
+}
+
+export function reviseNarrative(
+  projectId: string,
+  payload: ScriptNarrativeRevision,
+): Promise<ScriptActionResult> {
+  return mutate(
+    `/api/v1/scripts/projects/${encodeURIComponent(projectId)}/narrative/revise`,
+    "POST",
+    payload,
+  );
+}
+
+export function listScriptVersions(projectId: string): Promise<ScriptVersion[]> {
+  return request(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/versions`);
+}
+
+export function getScriptVersion(versionId: string): Promise<ScriptVersion> {
+  return request(`/api/v1/scripts/versions/${encodeURIComponent(versionId)}`);
+}
+
+export function reviseScript(
+  projectId: string,
+  payload: ScriptRevision,
+): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/revise`, "POST", payload);
+}
+
+export function getScriptScenes(projectId: string): Promise<Record<string, unknown>> {
+  return request(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/scenes`);
+}
+
+export function getScriptIntegrity(projectId: string): Promise<Record<string, unknown>> {
+  return request(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/integrity`);
+}
+
+export function listScriptResearchRequests(projectId: string): Promise<ScriptResearchRequest[]> {
+  return request(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/research-requests`);
+}
+
+export function createScriptResearchRequest(
+  projectId: string,
+  payload: ScriptResearchRequestCreate,
+): Promise<ScriptResearchRequest> {
+  return mutate(
+    `/api/v1/scripts/projects/${encodeURIComponent(projectId)}/research-requests`,
+    "POST",
+    payload,
+  );
+}
+
+export function resolveScriptResearchRequest(
+  projectId: string,
+  requestId: string,
+  payload: ScriptResearchResolution,
+): Promise<ScriptActionResult> {
+  return mutate(
+    `/api/v1/scripts/projects/${encodeURIComponent(projectId)}/research-requests/${encodeURIComponent(requestId)}/resolve`,
+    "POST",
+    payload,
+  );
+}
+
+export function pauseScriptProject(projectId: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/pause`, "POST");
+}
+
+export function resumeScriptProject(projectId: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/resume`, "POST");
+}
+
+export function retryScriptProject(projectId: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/retry`, "POST");
+}
+
+export function cancelScriptProject(projectId: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/cancel`, "POST");
+}
+
+export function approveScriptProject(projectId: string, note: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/approve`, "POST", { note });
+}
+
+export function requestScriptChanges(projectId: string, note: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/request-changes`, "POST", { note });
+}
+
+export function rejectScriptProject(projectId: string, note: string): Promise<ScriptActionResult> {
+  return mutate(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/reject`, "POST", { note });
+}
+
+export function exportScriptProject(projectId: string): Promise<ScriptExport> {
+  return request(`/api/v1/scripts/projects/${encodeURIComponent(projectId)}/export`);
 }
