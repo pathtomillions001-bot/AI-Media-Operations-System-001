@@ -222,6 +222,70 @@ class Settings(BaseSettings):
     video_worker_concurrency: int = Field(default=1, ge=1, le=4)
     video_max_concurrent_renders: int = Field(default=1, ge=1, le=8)
 
+    # ---------------------------------------------------------- Phase 8 shorts
+    shorts_storage_root: str = ".data/shorts"
+    shorts_worker_enabled: bool = False
+    shorts_worker_poll_seconds: float = Field(default=3, gt=0, le=60)
+    shorts_worker_lease_seconds: int = Field(default=600, ge=30, le=7200)
+    shorts_worker_max_attempts: int = Field(default=2, ge=1, le=5)
+    shorts_worker_concurrency: int = Field(default=1, ge=1, le=4)
+    shorts_default_width: int = Field(default=1080, ge=360, le=2160)
+    shorts_default_height: int = Field(default=1920, ge=640, le=4096)
+    shorts_default_fps_num: int = Field(default=30, ge=1, le=120)
+    shorts_default_fps_den: int = Field(default=1, ge=1, le=1001)
+    shorts_render_crf: int = Field(default=20, ge=0, le=51)
+    shorts_render_preset: str = "medium"
+    shorts_preview_crf: int = Field(default=28, ge=0, le=51)
+    shorts_preview_preset: str = "veryfast"
+    shorts_max_output_bytes: int = Field(default=524_288_000, ge=1_000_000)
+    shorts_max_candidates: int = Field(default=24, ge=1, le=200)
+    shorts_max_candidates_per_chapter: int = Field(default=4, ge=1, le=50)
+    shorts_min_opportunity_score: float = Field(default=0.35, ge=0.0, le=1.0)
+    shorts_min_clip_seconds: float = Field(default=5.0, ge=2.0, le=60.0)
+    shorts_max_clip_seconds: float = Field(default=180.0, ge=15.0, le=600.0)
+    shorts_hook_variants_min: int = Field(default=5, ge=3, le=12)
+    shorts_caption_max_chars: int = Field(default=32, ge=16, le=80)
+    shorts_caption_max_lines: int = Field(default=2, ge=1, le=3)
+    shorts_caption_max_cps: float = Field(default=20.0, ge=8.0, le=40.0)
+    shorts_opportunity_weights: dict = Field(
+        default_factory=lambda: {
+            "hook": 0.20,
+            "completeness": 0.20,
+            "educational": 0.15,
+            "significance": 0.15,
+            "visual": 0.10,
+            "clarity": 0.10,
+            "integrity": 0.10,
+        }
+    )
+    shorts_branding_text: str = ""
+    shorts_max_project_cost_usd: float = Field(default=25.0, ge=0.0)
+    shorts_budget_confirmed: bool = False
+
+    # -------------------------------------------------------- Phase 9 publishing
+    publishing_worker_enabled: bool = False
+    publishing_worker_poll_seconds: float = Field(default=3, gt=0, le=60)
+    publishing_worker_lease_seconds: int = Field(default=300, ge=30, le=7200)
+    publishing_worker_max_attempts: int = Field(default=3, ge=1, le=10)
+    publishing_media_url_ttl_seconds: int = Field(default=900, ge=60, le=86_400)
+    publishing_public_base_url: str = ""
+    publishing_default_timezone: str = "Africa/Nairobi"
+    publishing_max_publications_per_day: int = Field(default=10, ge=1, le=1000)
+    publishing_status_poll_seconds: int = Field(default=60, ge=10, le=3600)
+    publishing_token_encryption_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    # OAuth clients (never stored in ordinary application tables)
+    youtube_client_id: str = ""
+    youtube_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    youtube_oauth_enabled: bool = False
+    instagram_client_id: str = ""
+    instagram_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    instagram_oauth_enabled: bool = False
+    # tiktok_client_key / tiktok_client_secret are shared with the Phase 2
+    # research integration (defined below) — one TikTok developer app.
+    tiktok_oauth_enabled: bool = False
+    # Live integration tests stay disabled unless explicitly armed.
+    publishing_live_tests: bool = False
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)
@@ -235,6 +299,31 @@ class Settings(BaseSettings):
     tiktok_research_approved: bool = False
     tiktok_client_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
     tiktok_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+
+    # ── Phase 10 — Analytics & Growth Intelligence ────────────────────────
+    # Background analytics collection worker (sync runs, snapshots, baselines).
+    # Default-off: run `python -m app.services.analytics.worker` or set true.
+    analytics_worker_enabled: bool = False
+    # How many days of history a first sync/backfill collects per account.
+    analytics_backfill_days: int = 28
+    # Comma-separated snapshot windows (reporting windows are fixed labels).
+    analytics_snapshot_windows: str = "24h,48h,7d,28d,90d,lifetime"
+    # Minimum sample size before any baseline/diagnostic/pattern is published.
+    analytics_min_sample_size: int = 5
+    # Minimum age (hours) of observations before a baseline is trusted.
+    analytics_baseline_min_age_hours: int = 24
+    # Default cooldown between repeated firings of the same alert config.
+    analytics_alert_cooldown_minutes: int = 360
+    # Hour-of-day (UTC) for the daily digest generation job.
+    analytics_daily_digest_hour: int = 8
+    # Allow LLM interpretation of already-computed numbers (never raw math).
+    analytics_llm_interpretation_enabled: bool = True
+    # Bump when normalisation behaviour changes (stored on every row).
+    analytics_normalisation_version: str = "1.0.0"
+    # Maximum content items a single sync run will process per account.
+    analytics_max_sync_content: int = 100
+    # Maximum rows per page for analytics list endpoints.
+    analytics_page_size: int = 50
 
     openai_embedding_model: str = ""
 

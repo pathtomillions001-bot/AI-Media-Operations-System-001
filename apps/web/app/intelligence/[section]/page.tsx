@@ -16,6 +16,9 @@ const sections = new Set([
   "visuals",
   "audio",
   "video",
+  "shorts",
+  "publishing",
+  "growth",
   "runs",
   "settings",
 ]);
