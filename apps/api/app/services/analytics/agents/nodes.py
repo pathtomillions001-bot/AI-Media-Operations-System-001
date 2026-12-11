@@ -54,9 +54,7 @@ async def node_analytics_collection(
     state["items_collected"] = run.items_collected
     state["items_normalised"] = run.items_normalised
     state["collection_warnings"] = list(run.warnings or [])
-    state["error_class"] = (
-        "classified" if run.status == "failed" else None
-    )
+    state["error_class"] = "classified" if run.status == "failed" else None
     _log(state, f"analytics_collection:{run.status}:{run.items_collected}")
     return state
 
@@ -68,28 +66,24 @@ async def node_metrics_normalisation(
     """Post-hoc integrity audit of what normalisation produced."""
     run_id = state.get("sync_run_id")
     raw_stmt = select(func.count()).select_from(AnalyticsRawObservation)
-    norm_stmt = select(func.count()).select_from(
-        AnalyticsNormalisedObservation
-    )
+    norm_stmt = select(func.count()).select_from(AnalyticsNormalisedObservation)
     if run_id:
-        raw_stmt = raw_stmt.where(
-            AnalyticsRawObservation.sync_run_id == run_id
-        )
-        norm_stmt = norm_stmt.where(
-            AnalyticsNormalisedObservation.sync_run_id == run_id
-        )
+        raw_stmt = raw_stmt.where(AnalyticsRawObservation.sync_run_id == run_id)
+        norm_stmt = norm_stmt.where(AnalyticsNormalisedObservation.sync_run_id == run_id)
     raw_count = (await ctx.session.execute(raw_stmt)).scalar() or 0
     norm_count = (await ctx.session.execute(norm_stmt)).scalar() or 0
 
     # Missing ≠ zero audit: raw rows with no numeric value must not have
     # produced normalised rows.
     missing_rows = (
-        await ctx.session.execute(
-            select(AnalyticsRawObservation).where(
-                AnalyticsRawObservation.value_num.is_(None)
+        (
+            await ctx.session.execute(
+                select(AnalyticsRawObservation).where(AnalyticsRawObservation.value_num.is_(None))
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     missing_keys = {r.metric_key for r in missing_rows}
     leaked = 0
     if missing_keys and run_id:
@@ -99,18 +93,14 @@ async def node_metrics_normalisation(
                 .select_from(AnalyticsNormalisedObservation)
                 .where(
                     AnalyticsNormalisedObservation.sync_run_id == run_id,
-                    AnalyticsNormalisedObservation.metric_key.in_(
-                        missing_keys
-                    ),
+                    AnalyticsNormalisedObservation.metric_key.in_(missing_keys),
                     AnalyticsNormalisedObservation.value == 0,
                 )
             )
         ).scalar() or 0
     notes: list[str] = []
     if leaked:
-        notes.append(
-            f"{leaked} missing observations appear as zeros — integrity breach"
-        )
+        notes.append(f"{leaked} missing observations appear as zeros — integrity breach")
     state["raw_count"] = raw_count
     state["normalised_count"] = norm_count
     state["missing_not_zero"] = len(missing_rows)
@@ -152,8 +142,7 @@ async def node_performance_diagnostics(
     )
     state["diagnostic_ids"] = [d.id for d in diagnostics]
     state["classifications"] = {
-        f"{d.target_ref}:{d.metric_key}": d.classification
-        for d in diagnostics
+        f"{d.target_ref}:{d.metric_key}": d.classification for d in diagnostics
     }
     _log(state, f"performance_diagnostics:{len(diagnostics)}")
     return state
@@ -172,9 +161,7 @@ async def node_audience_retention(
     mappings: list[dict[str, Any]] = []
     unmapped: list[str] = []
     for ref in content_refs:
-        mapping = await map_retention_to_scenes(
-            ctx.session, platform=platform, content_ref=ref
-        )
+        mapping = await map_retention_to_scenes(ctx.session, platform=platform, content_ref=ref)
         if mapping.get("status") == "ok":
             mappings.append(mapping)
         else:
@@ -228,12 +215,14 @@ async def node_experimentation(
     from app.models.analytics import AnalyticsExperiment
 
     experiment = (
-        await ctx.session.execute(
-            select(AnalyticsExperiment).where(
-                AnalyticsExperiment.id == exp_id
+        (
+            await ctx.session.execute(
+                select(AnalyticsExperiment).where(AnalyticsExperiment.id == exp_id)
             )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if experiment is None:
         state["experiment_note"] = "experiment_not_found"
         _log(state, "experimentation:not_found")
@@ -260,9 +249,7 @@ async def node_growth_strategy(
         generate_recommendations,
     )
 
-    recommendations = await generate_recommendations(
-        ctx.session, objective=state.get("objective")
-    )
+    recommendations = await generate_recommendations(ctx.session, objective=state.get("objective"))
     state["recommendation_ids"] = [r.id for r in recommendations]
     state["recommendations_generated"] = len(recommendations)
     _log(state, f"growth_strategy:recommendations={len(recommendations)}")
@@ -291,12 +278,14 @@ async def node_content_learning(
         state["learning_id"] = learning.id
         state["learning_state"] = learning.lifecycle_state
     active = (
-        await ctx.session.execute(
-            select(AnalyticsLearning).where(
-                AnalyticsLearning.lifecycle_state == "active"
+        (
+            await ctx.session.execute(
+                select(AnalyticsLearning).where(AnalyticsLearning.lifecycle_state == "active")
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     state["active_learning_count"] = len(active)
     patches: list[dict[str, Any]] = []
     for phase in (2, 4, 5, 6, 8, 9):
@@ -323,9 +312,7 @@ async def node_reporting_alerts(
     )
 
     window_label = state.get("window_label", "7d")
-    report = await generate_report(
-        ctx.session, settings=ctx.settings, window_label=window_label
-    )
+    report = await generate_report(ctx.session, settings=ctx.settings, window_label=window_label)
     state["report_id"] = report.id
     state["report_sections_valid"] = validate_report_sections(report)
     fired = await evaluate_alerts(ctx.session, settings=ctx.settings)

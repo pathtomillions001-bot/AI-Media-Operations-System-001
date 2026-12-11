@@ -58,9 +58,7 @@ async def test_registry_has_sources_and_verification_dates(
         from app.models.analytics import AnalyticsMetricDefinition
         from sqlalchemy import select
 
-        rows = (
-            await session.execute(select(AnalyticsMetricDefinition))
-        ).scalars().all()
+        rows = (await session.execute(select(AnalyticsMetricDefinition))).scalars().all()
         by_key = {r.metric_key: r for r in rows}
         # core platform metrics carry official source URLs + verified date
         for key in ("yt_views", "ig_views", "tt_views"):
@@ -85,12 +83,16 @@ async def test_registry_capabilities_include_research_api_forbidden(
         from sqlalchemy import select
 
         rows = (
-            await session.execute(
-                select(AnalyticsPlatformCapability).where(
-                    AnalyticsPlatformCapability.platform == "tiktok"
+            (
+                await session.execute(
+                    select(AnalyticsPlatformCapability).where(
+                        AnalyticsPlatformCapability.platform == "tiktok"
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         by_key = {r.capability_key: r for r in rows}
         assert "research_api" in by_key
         assert by_key["research_api"].supported is False
@@ -175,23 +177,28 @@ async def test_collection_produces_raw_and_normalised_rows(
         assert run.status in ("succeeded", "partial")
         assert run.items_collected > 10
         raw = (
-            await session.execute(
-                __import__("sqlalchemy").select(
-                    __import__("app.models.analytics", fromlist=[
-                        "AnalyticsRawObservation"
-                    ]).AnalyticsRawObservation
-                ).where(
-                    __import__("app.models.analytics", fromlist=[
-                        "AnalyticsRawObservation"
-                    ]).AnalyticsRawObservation.sync_run_id == run.id
+            (
+                await session.execute(
+                    __import__("sqlalchemy")
+                    .select(
+                        __import__(
+                            "app.models.analytics", fromlist=["AnalyticsRawObservation"]
+                        ).AnalyticsRawObservation
+                    )
+                    .where(
+                        __import__(
+                            "app.models.analytics", fromlist=["AnalyticsRawObservation"]
+                        ).AnalyticsRawObservation.sync_run_id
+                        == run.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(raw) == run.items_collected
         # provenance carries the synthetic label on every raw row
-        assert all(
-            r.provenance.get("dataset") == SYNTHETIC_DATASET for r in raw
-        )
+        assert all(r.provenance.get("dataset") == SYNTHETIC_DATASET for r in raw)
         # raw rows store payload hashes (integrity)
         assert all(len(r.payload_hash) == 64 for r in raw)
     finally:
@@ -205,34 +212,45 @@ async def test_missing_value_never_becomes_zero(database: Any) -> None:
 
         # YT_SHORT_2 comments is None in the fixture.
         leaked = (
-            await session.execute(
-                select(AnalyticsNormalisedObservation).where(
-                    AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
-                    AnalyticsNormalisedObservation.metric_key
-                    == "yt_comments",
+            (
+                await session.execute(
+                    select(AnalyticsNormalisedObservation).where(
+                        AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
+                        AnalyticsNormalisedObservation.metric_key == "yt_comments",
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert leaked == []  # no zero row fabricated
         quality = (
-            await session.execute(
-                select(AnalyticsDataQuality).where(
-                    AnalyticsDataQuality.issue_type == "missing_value",
-                    AnalyticsDataQuality.scope_ref.contains(YT_SHORT_2),
+            (
+                await session.execute(
+                    select(AnalyticsDataQuality).where(
+                        AnalyticsDataQuality.issue_type == "missing_value",
+                        AnalyticsDataQuality.scope_ref.contains(YT_SHORT_2),
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert quality, "missing value must raise a data-quality warning"
         assert "NOT zero" in quality[0].detail
         # but a genuine value did normalise
         views = (
-            await session.execute(
-                select(AnalyticsNormalisedObservation).where(
-                    AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
-                    AnalyticsNormalisedObservation.metric_key == "yt_views",
+            (
+                await session.execute(
+                    select(AnalyticsNormalisedObservation).where(
+                        AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
+                        AnalyticsNormalisedObservation.metric_key == "yt_views",
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         assert views is not None and views.value == 900.0
     finally:
         await session.close()
@@ -253,17 +271,19 @@ async def test_unknown_metric_is_rejected(database: Any) -> None:
             content_ref="x",
             provenance={"dataset": SYNTHETIC_DATASET},
         )
-        written = await normalise_samples(
-            session, [sample], sync_run_id=None, settings=settings
-        )
+        written = await normalise_samples(session, [sample], sync_run_id=None, settings=settings)
         assert written == 0
         quality = (
-            await session.execute(
-                __import__("sqlalchemy").select(AnalyticsDataQuality).where(
-                    AnalyticsDataQuality.issue_type == "unknown_metric"
+            (
+                await session.execute(
+                    __import__("sqlalchemy")
+                    .select(AnalyticsDataQuality)
+                    .where(AnalyticsDataQuality.issue_type == "unknown_metric")
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert quality and "cannot invent" in quality[0].detail
 
 
@@ -288,23 +308,22 @@ async def test_normalisation_dedupe_updates_not_duplicates(
                 provenance={"dataset": SYNTHETIC_DATASET},
             )
 
-        first = await normalise_samples(
-            session, [build()], sync_run_id=None, settings=settings
-        )
-        second = await normalise_samples(
-            session, [build()], sync_run_id=None, settings=settings
-        )
+        first = await normalise_samples(session, [build()], sync_run_id=None, settings=settings)
+        second = await normalise_samples(session, [build()], sync_run_id=None, settings=settings)
         assert first == 1 and second == 1
         from sqlalchemy import select
 
         rows = (
-            await session.execute(
-                select(AnalyticsNormalisedObservation).where(
-                    AnalyticsNormalisedObservation.content_ref
-                    == "dedupe-content"
+            (
+                await session.execute(
+                    select(AnalyticsNormalisedObservation).where(
+                        AnalyticsNormalisedObservation.content_ref == "dedupe-content"
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(rows) == 1
 
 
@@ -319,15 +338,14 @@ async def test_baseline_min_sample_gate(database: Any) -> None:
         )
 
         settings = make_settings(analytics_min_sample_size=100)
-        strict = await compute_baselines(
-            session, platform="youtube", settings=settings
-        )
+        strict = await compute_baselines(session, platform="youtube", settings=settings)
         views = next(b for b in strict if b.metric_key == "yt_views")
         assert views.min_sample_met is False
         assert views.median is None  # not published below min sample
 
         lenient = await compute_baselines(
-            session, platform="youtube",
+            session,
+            platform="youtube",
             settings=make_settings(analytics_min_sample_size=2),
         )
         views2 = next(b for b in lenient if b.metric_key == "yt_views")
@@ -347,12 +365,13 @@ async def test_baseline_scope_channel_preferred(database: Any) -> None:
         )
 
         settings = make_settings(analytics_min_sample_size=1)
+        await compute_baselines(session, platform="youtube", settings=settings, scope="platform")
         await compute_baselines(
-            session, platform="youtube", settings=settings, scope="platform"
-        )
-        await compute_baselines(
-            session, platform="youtube", settings=settings,
-            scope="channel", scope_value="synthetic-yt-channel",
+            session,
+            platform="youtube",
+            settings=settings,
+            scope="channel",
+            scope_value="synthetic-yt-channel",
         )
         best = await best_baseline_for(
             session,
@@ -384,9 +403,7 @@ def test_confidence_grows_with_evidence() -> None:
     from app.services.analytics.diagnostics.engine import confidence_for
 
     weak = confidence_for(observation_count=1, baseline_sample=1, min_sample=5)
-    strong = confidence_for(
-        observation_count=20, baseline_sample=50, min_sample=5
-    )
+    strong = confidence_for(observation_count=20, baseline_sample=50, min_sample=5)
     assert weak < strong <= 0.9
 
 
@@ -401,9 +418,7 @@ async def test_diagnose_produces_evidence_backed_hypotheses(
         from app.services.analytics.diagnostics.engine import diagnose
 
         settings = make_settings(analytics_min_sample_size=2)
-        await compute_baselines(
-            session, platform="youtube", settings=settings
-        )
+        await compute_baselines(session, platform="youtube", settings=settings)
         diagnostic = await diagnose(
             session,
             settings=settings,
@@ -538,9 +553,7 @@ async def test_retention_maps_to_scenes_with_biggest_drop(
             map_retention_to_scenes,
         )
 
-        mapping = await map_retention_to_scenes(
-            session, platform="youtube", content_ref=YT_LONG
-        )
+        mapping = await map_retention_to_scenes(session, platform="youtube", content_ref=YT_LONG)
         assert mapping["status"] == "ok"
         assert len(mapping["scenes"]) == 2
         assert mapping["curve_points"] == 10
@@ -556,9 +569,7 @@ async def test_retention_unavailable_when_no_curve(database: Any) -> None:
             map_retention_to_scenes,
         )
 
-        mapping = await map_retention_to_scenes(
-            session, platform="instagram", content_ref=IG_REEL
-        )
+        mapping = await map_retention_to_scenes(session, platform="instagram", content_ref=IG_REEL)
         assert mapping["status"] == "unavailable"
         assert mapping["reason"] == "no_retention_curve_for_content"
 
@@ -600,9 +611,7 @@ async def test_creative_patterns_are_association_only(
         )
 
         settings = make_settings(analytics_min_sample_size=1)
-        await capture_features(
-            session, platform="youtube", contents=YT_CONTENT
-        )
+        await capture_features(session, platform="youtube", contents=YT_CONTENT)
         patterns = await compute_patterns(
             session,
             platform="youtube",
@@ -663,9 +672,7 @@ def test_experiment_reject_requires_actor() -> None:
         submit_for_approval,
     )
 
-    experiment = create_experiment(
-        name="x", hypothesis="y", objective="z"
-    )
+    experiment = create_experiment(name="x", hypothesis="y", objective="z")
     submit_for_approval(experiment)
     with pytest.raises(ValueError):
         reject(experiment, actor="  ")
@@ -719,9 +726,7 @@ def test_experiment_interpretation_constraints() -> None:
         interpretation_constraints,
     )
 
-    obs = create_experiment(
-        name="n", hypothesis="h", objective="o", design="observational"
-    )
+    obs = create_experiment(name="n", hypothesis="h", objective="o", design="observational")
     constraints = interpretation_constraints(obs)
     assert constraints["causal_claims_allowed"] is False
     assert constraints["guarantees_allowed"] is False
@@ -744,9 +749,7 @@ async def test_recommendations_carry_no_guarantee(database: Any) -> None:
         )
 
         settings = make_settings(analytics_min_sample_size=2)
-        await compute_baselines(
-            session, platform="youtube", settings=settings
-        )
+        await compute_baselines(session, platform="youtube", settings=settings)
         await diagnose(
             session,
             settings=settings,
@@ -758,9 +761,7 @@ async def test_recommendations_carry_no_guarantee(database: Any) -> None:
         )
         # baseline median will be near the fixture values; force spread by
         # diagnosing against a raised threshold through min_abs_delta=0
-        recommendations = await generate_recommendations(
-            session, min_abs_delta=0.0
-        )
+        recommendations = await generate_recommendations(session, min_abs_delta=0.0)
         for rec in recommendations:
             assert rec.measurement_plan.get("no_guarantee")
             assert rec.risks, "every recommendation states risks"
@@ -838,8 +839,7 @@ async def test_learning_full_lifecycle_and_reversibility(
         assert approval.payload["phase"] == 4
 
         # reversal path: active → reversed → draft (reversible approvals)
-        await act(session, learning, "reverse", actor="editor-lead",
-                  reason="evidence overturned")
+        await act(session, learning, "reverse", actor="editor-lead", reason="evidence overturned")
         assert learning.lifecycle_state == "reversed"
         await act(session, learning, "reopen", actor="analyst")
         assert learning.lifecycle_state == "draft"
@@ -923,9 +923,7 @@ async def test_report_has_exactly_eight_sections(database: Any) -> None:
 
     settings = make_settings()
     async with database.session_factory() as session:
-        report = await generate_report(
-            session, settings=settings, window_label="7d"
-        )
+        report = await generate_report(session, settings=settings, window_label="7d")
         assert len(SECTION_KEYS) == 8
         assert len(report.sections) == 8
         assert validate_report_sections(report) is True
@@ -933,9 +931,7 @@ async def test_report_has_exactly_eight_sections(database: Any) -> None:
         assert keys == SECTION_KEYS
         # provenance with metric source URLs + verification dates
         provenance = report.provenance
-        assert provenance["normalisation_version"] == (
-            settings.analytics_normalisation_version
-        )
+        assert provenance["normalisation_version"] == (settings.analytics_normalisation_version)
         assert provenance["section_keys"] == SECTION_KEYS
         assert "analytics_metric_definitions" in provenance["sources"]
 
@@ -970,7 +966,10 @@ async def test_alert_fires_once_per_cooldown_and_dedupe(
             provenance={"dataset": SYNTHETIC_DATASET},
         )
         await normalise_samples(
-            session, [sample], sync_run_id=None, settings=settings,
+            session,
+            [sample],
+            sync_run_id=None,
+            settings=settings,
             platform="youtube",
         )
         config = create_config(
@@ -1110,12 +1109,8 @@ async def test_analytics_admin_guard(client: Any) -> None:
     assert response.status_code in (401, 403)
 
 
-async def test_platforms_endpoint_lists_metrics(
-    client: Any, admin_headers: dict[str, str]
-) -> None:
-    response = await client.get(
-        "/api/v1/analytics/platforms", headers=admin_headers
-    )
+async def test_platforms_endpoint_lists_metrics(client: Any, admin_headers: dict[str, str]) -> None:
+    response = await client.get("/api/v1/analytics/platforms", headers=admin_headers)
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["platforms"] == ["youtube", "instagram", "tiktok"]
@@ -1129,19 +1124,13 @@ async def test_platforms_endpoint_lists_metrics(
     assert "encrypted_token" not in response.text
 
 
-async def test_content_list_validates_window(
-    client: Any, admin_headers: dict[str, str]
-) -> None:
-    response = await client.get(
-        "/api/v1/analytics/content?window=bogus", headers=admin_headers
-    )
+async def test_content_list_validates_window(client: Any, admin_headers: dict[str, str]) -> None:
+    response = await client.get("/api/v1/analytics/content?window=bogus", headers=admin_headers)
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_window"
 
 
-async def test_invalid_platform_rejected(
-    client: Any, admin_headers: dict[str, str]
-) -> None:
+async def test_invalid_platform_rejected(client: Any, admin_headers: dict[str, str]) -> None:
     response = await client.get(
         "/api/v1/analytics/accounts/peers/performance",
         headers=admin_headers,
@@ -1217,9 +1206,7 @@ async def test_experiment_api_flow_with_human_approval(
         headers=admin_headers,
     )
     assert response.status_code == 200
-    response = await client.get(
-        f"/api/v1/analytics/experiments/{exp_id}", headers=admin_headers
-    )
+    response = await client.get(f"/api/v1/analytics/experiments/{exp_id}", headers=admin_headers)
     payload = response.json()["data"]
     assert payload["status"] == "completed"
     assert len(payload["results"]) == 2
@@ -1241,9 +1228,7 @@ async def test_invalid_experiment_design_rejected(
     assert response.status_code == 400
 
 
-async def test_learning_api_flow(
-    client: Any, admin_headers: dict[str, str]
-) -> None:
+async def test_learning_api_flow(client: Any, admin_headers: dict[str, str]) -> None:
     response = await client.post(
         "/api/v1/analytics/learning/propose",
         headers={**admin_headers, "X-Actor": "analyst"},
@@ -1283,18 +1268,14 @@ async def test_learning_api_flow(
     assert response.status_code == 409
 
     # feedback patches for phase 4 (gated)
-    response = await client.get(
-        "/api/v1/analytics/learning/feedback/4", headers=admin_headers
-    )
+    response = await client.get("/api/v1/analytics/learning/feedback/4", headers=admin_headers)
     assert response.status_code == 200
     patches = response.json()["data"]["items"]
     assert any(p["learning_id"] == lid for p in patches)
     assert all(p["requires_approval"] for p in patches)
 
     # invalid phase rejected
-    response = await client.get(
-        "/api/v1/analytics/learning/feedback/7", headers=admin_headers
-    )
+    response = await client.get("/api/v1/analytics/learning/feedback/7", headers=admin_headers)
     assert response.status_code == 400
 
     # version history
@@ -1306,9 +1287,7 @@ async def test_learning_api_flow(
     assert len(response.json()["data"]["items"]) == 1
 
 
-async def test_report_generation_api(
-    client: Any, admin_headers: dict[str, str]
-) -> None:
+async def test_report_generation_api(client: Any, admin_headers: dict[str, str]) -> None:
     response = await client.post(
         "/api/v1/analytics/reports/generate",
         headers=admin_headers,
@@ -1323,16 +1302,12 @@ async def test_report_generation_api(
 
     # read back
     report_id = payload["id"]
-    response = await client.get(
-        f"/api/v1/analytics/reports/{report_id}", headers=admin_headers
-    )
+    response = await client.get(f"/api/v1/analytics/reports/{report_id}", headers=admin_headers)
     assert response.status_code == 200
     assert response.json()["data"]["sections_valid"] is True
 
     # list endpoint
-    response = await client.get(
-        "/api/v1/analytics/reports", headers=admin_headers
-    )
+    response = await client.get("/api/v1/analytics/reports", headers=admin_headers)
     assert response.status_code == 200
     assert len(response.json()["data"]["items"]) >= 1
 
@@ -1345,9 +1320,7 @@ async def test_report_generation_api(
     assert response.status_code == 400
 
 
-async def test_alert_config_api_flow(
-    client: Any, admin_headers: dict[str, str]
-) -> None:
+async def test_alert_config_api_flow(client: Any, admin_headers: dict[str, str]) -> None:
     response = await client.post(
         "/api/v1/analytics/alerts/configs",
         headers=admin_headers,
@@ -1374,13 +1347,9 @@ async def test_alert_config_api_flow(
     assert response.json()["data"]["enabled"] is False
 
     # evaluate + digest endpoints respond
-    response = await client.post(
-        "/api/v1/analytics/alerts/evaluate", headers=admin_headers
-    )
+    response = await client.post("/api/v1/analytics/alerts/evaluate", headers=admin_headers)
     assert response.status_code == 201
-    response = await client.get(
-        "/api/v1/analytics/alerts/digest?hours=24", headers=admin_headers
-    )
+    response = await client.get("/api/v1/analytics/alerts/digest?hours=24", headers=admin_headers)
     assert response.status_code == 200
     assert "alerts" in response.json()["data"]
 
@@ -1398,9 +1367,7 @@ async def test_alert_config_api_flow(
     assert response.status_code == 400
 
 
-async def test_governance_read_endpoints(
-    client: Any, admin_headers: dict[str, str]
-) -> None:
+async def test_governance_read_endpoints(client: Any, admin_headers: dict[str, str]) -> None:
     for path in (
         "/api/v1/analytics/quality",
         "/api/v1/analytics/errors",

@@ -102,10 +102,7 @@ async def test_youtube_report_parses_rows_to_samples() -> None:
     assert by_ref[("vid2", "yt_likes")] == 12.0
     # every sample carries endpoint + provenance
     assert all(s.source_endpoint.startswith(REPORTS_URL) for s in samples)
-    assert all(
-        s.provenance.get("provider") == "youtube_analytics_v2"
-        for s in samples
-    )
+    assert all(s.provenance.get("provider") == "youtube_analytics_v2" for s in samples)
     # up to 500 ids joined in one filters value
     filters = send.calls[0]["params"]["filters"]
     assert filters == "video==vid1,vid2"
@@ -126,9 +123,7 @@ async def test_youtube_quota_body_maps_to_quota_error() -> None:
     )
     provider = YouTubeAnalyticsProvider(send)
     with pytest.raises(AnalyticsQuotaError):
-        await provider.fetch_account_metrics(
-            "tok", window_start=None, window_end=None
-        )
+        await provider.fetch_account_metrics("tok", window_start=None, window_end=None)
 
 
 async def test_youtube_rate_limit_429() -> None:
@@ -149,9 +144,7 @@ async def test_youtube_retention_is_single_video_report() -> None:
     }
     send = ScriptedSend([HttpResult(200, json.dumps(payload))])
     provider = YouTubeAnalyticsProvider(send)
-    points = await provider.fetch_retention(
-        "tok", ContentInfo(content_ref="vid-retain")
-    )
+    points = await provider.fetch_retention("tok", ContentInfo(content_ref="vid-retain"))
     assert len(points) == 2
     params = send.calls[0]["params"]
     assert params["dimensions"] == "elapsedVideoTimeRatio"
@@ -172,9 +165,7 @@ async def test_youtube_empty_rows_means_unavailable_not_zero() -> None:
     payload = {"columnHeaders": [{"name": "views"}], "rows": []}
     send = ScriptedSend([HttpResult(200, json.dumps(payload))])
     provider = YouTubeAnalyticsProvider(send)
-    samples = await provider.fetch_account_metrics(
-        "tok", window_start=None, window_end=None
-    )
+    samples = await provider.fetch_account_metrics("tok", window_start=None, window_end=None)
     assert len(samples) == 1
     assert samples[0].value is None
     assert samples[0].unavailable_reason == "no_rows_for_window"
@@ -213,10 +204,8 @@ async def test_instagram_empty_dataset_is_not_zero() -> None:
 async def test_instagram_parses_total_value_metric() -> None:
     payload = {
         "data": [
-            {"name": "views", "period": "lifetime",
-             "total_value": {"value": 700}},
-            {"name": "reach", "period": "lifetime",
-             "total_value": {"value": 650}},
+            {"name": "views", "period": "lifetime", "total_value": {"value": 700}},
+            {"name": "reach", "period": "lifetime", "total_value": {"value": 650}},
         ]
     }
     media = ScriptedSend([HttpResult(200, json.dumps(payload))])
@@ -233,12 +222,8 @@ async def test_instagram_parses_total_value_metric() -> None:
 
 
 async def test_instagram_unsupported_metric_retries_core_set() -> None:
-    unsupported = HttpResult(
-        400, '{"error":{"message":"Invalid metric: some_new_metric"}}'
-    )
-    ok_payload = {
-        "data": [{"name": "views", "total_value": {"value": 10}}]
-    }
+    unsupported = HttpResult(400, '{"error":{"message":"Invalid metric: some_new_metric"}}')
+    ok_payload = {"data": [{"name": "views", "total_value": {"value": 10}}]}
     ok = HttpResult(200, json.dumps(ok_payload))
     media = ScriptedSend([unsupported, ok])
     provider = InstagramInsightsProvider(media)
@@ -274,9 +259,7 @@ async def test_instagram_retention_raises_unsupported() -> None:
 # ─────────────────────────────────────────────────────────────────────────
 def test_research_api_urls_are_forbidden() -> None:
     with pytest.raises(AnalyticsError):
-        assert_display_api(
-            "https://open.tiktokapis.com/v2/research/video/query/"
-        )
+        assert_display_api("https://open.tiktokapis.com/v2/research/video/query/")
     with pytest.raises(AnalyticsError):
         assert_display_api("https://open.tiktokapis.com/v2/video/query/?x=/research/")
     # display endpoints are fine
@@ -298,10 +281,7 @@ async def test_tiktok_video_query_batches_twenty_ids() -> None:
         sent = (kwargs.get("json") or {}).get("filters", {}).get("video_ids", [])
         body = {
             "data": {
-                "videos": [
-                    {"id": vid, "view_count": 100, "like_count": 5}
-                    for vid in sent
-                ],
+                "videos": [{"id": vid, "view_count": 100, "like_count": 5} for vid in sent],
                 "has_more": False,
             },
             "error": {"code": "ok"},
@@ -325,8 +305,7 @@ async def test_tiktok_video_query_batches_twenty_ids() -> None:
 async def test_tiktok_list_pagination_follows_cursor() -> None:
     page1 = {
         "data": {
-            "videos": [{"id": "a", "create_time": 1700000000,
-                        "view_count": 10, "like_count": 1}],
+            "videos": [{"id": "a", "create_time": 1700000000, "view_count": 10, "like_count": 1}],
             "cursor": 1700000000,
             "has_more": True,
         },
@@ -334,17 +313,13 @@ async def test_tiktok_list_pagination_follows_cursor() -> None:
     }
     page2 = {
         "data": {
-            "videos": [{"id": "b", "create_time": 1690000000,
-                        "view_count": 20, "like_count": 2}],
+            "videos": [{"id": "b", "create_time": 1690000000, "view_count": 20, "like_count": 2}],
             "cursor": 1690000000,
             "has_more": False,
         },
         "error": {"code": "ok"},
     }
-    send = ScriptedSend(
-        [HttpResult(200, json.dumps(page1)),
-         HttpResult(200, json.dumps(page2))]
-    )
+    send = ScriptedSend([HttpResult(200, json.dumps(page1)), HttpResult(200, json.dumps(page2))])
     provider = TikTokDisplayProvider(send)
     contents = await provider.list_content("tok", limit=10)
     assert [c.content_ref for c in contents] == ["a", "b"]
@@ -369,23 +344,16 @@ async def test_tiktok_missing_video_yields_unavailable_samples() -> None:
     )
     assert samples
     assert all(s.value is None for s in samples)
-    assert all(
-        s.unavailable_reason == "not_returned_by_video_query"
-        for s in samples
-    )
+    assert all(s.unavailable_reason == "not_returned_by_video_query" for s in samples)
     # point-in-time semantics recorded
-    assert all(
-        s.provenance.get("semantics") == "point_in_time" for s in samples
-    )
+    assert all(s.provenance.get("semantics") == "point_in_time" for s in samples)
 
 
 async def test_tiktok_scope_error_maps_to_auth() -> None:
     async def responder(method: str, url: str, **kwargs: Any) -> HttpResult:
         return HttpResult(
             403,
-            json.dumps(
-                {"error": {"code": "scope_not_granted", "message": "no scope"}}
-            ),
+            json.dumps({"error": {"code": "scope_not_granted", "message": "no scope"}}),
         )
 
     provider = TikTokDisplayProvider(responder)
@@ -407,10 +375,7 @@ async def test_tiktok_timeout_maps_to_network() -> None:
 def test_classify_http_status_covers_required_classes() -> None:
     assert classify_http_status(401, endpoint="e").error_class == "auth"
     assert classify_http_status(429, endpoint="e").error_class == "rate_limit"
-    assert (
-        classify_http_status(403, endpoint="e", body="quota exceeded")
-        .error_class == "quota"
-    )
+    assert classify_http_status(403, endpoint="e", body="quota exceeded").error_class == "quota"
     assert classify_http_status(404, endpoint="e").error_class == "unsupported"
     assert classify_http_status(503, endpoint="e").error_class == "network"
     assert classify_http_status(418, endpoint="e").error_class == "other"

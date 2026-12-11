@@ -44,9 +44,7 @@ def duration_bucket(seconds: int | None) -> str | None:
     return None
 
 
-def extract_features(
-    info: ContentInfo, *, platform: str
-) -> dict[str, Any]:
+def extract_features(info: ContentInfo, *, platform: str) -> dict[str, Any]:
     """Pure feature extraction from published metadata."""
     title = info.title or ""
     extra = info.extra or {}
@@ -54,15 +52,11 @@ def extract_features(
     features: dict[str, Any] = {
         "title_length": len(title),
         "description_length": len(description),
-        "hashtag_count": len(_HASHTAG.findall(description)) + len(
-            _HASHTAG.findall(title)
-        ),
+        "hashtag_count": len(_HASHTAG.findall(description)) + len(_HASHTAG.findall(title)),
         "has_question_in_title": "?" in title,
         "has_number_in_title": bool(re.search(r"\d", title)),
         "duration_bucket": duration_bucket(info.duration_seconds),
-        "publish_hour_utc": (
-            info.published_at.hour if info.published_at is not None else None
-        ),
+        "publish_hour_utc": (info.published_at.hour if info.published_at is not None else None),
         "platform": platform,
     }
     return {k: v for k, v in features.items() if v is not None}
@@ -82,20 +76,22 @@ async def capture_features(
             if feature_key == "platform":
                 continue
             existing = (
-                await session.execute(
-                    select(AnalyticsCreativeFeature).where(
-                        AnalyticsCreativeFeature.platform == platform,
-                        AnalyticsCreativeFeature.content_ref == info.content_ref,
-                        AnalyticsCreativeFeature.feature_key == feature_key,
+                (
+                    await session.execute(
+                        select(AnalyticsCreativeFeature).where(
+                            AnalyticsCreativeFeature.platform == platform,
+                            AnalyticsCreativeFeature.content_ref == info.content_ref,
+                            AnalyticsCreativeFeature.feature_key == feature_key,
+                        )
                     )
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             if existing is None:
                 session.add(
                     AnalyticsCreativeFeature(
-                        id=(
-                            f"feat-{platform}-{info.content_ref}-{feature_key}"
-                        )[:150],
+                        id=(f"feat-{platform}-{info.content_ref}-{feature_key}")[:150],
                         platform=platform,
                         content_ref=info.content_ref,
                         feature_key=feature_key,
@@ -129,19 +125,27 @@ async def compute_patterns(
     """
     gate = min_sample or settings.analytics_min_sample_size
     features = (
-        await session.execute(
-            select(AnalyticsCreativeFeature).where(
-                AnalyticsCreativeFeature.platform == platform
+        (
+            await session.execute(
+                select(AnalyticsCreativeFeature).where(
+                    AnalyticsCreativeFeature.platform == platform
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     perf_rows = (
-        await session.execute(
-            select(AnalyticsContentPerformance).where(
-                AnalyticsContentPerformance.platform == platform
+        (
+            await session.execute(
+                select(AnalyticsContentPerformance).where(
+                    AnalyticsContentPerformance.platform == platform
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     perf_by_content = {row.content_ref: row for row in perf_rows}
 
     by_key: dict[str, dict[str, list[str]]] = {}
@@ -208,13 +212,17 @@ async def compute_patterns(
         min_met = anchor_n >= gate and rest_n >= gate
         pattern_key = f"{feature_key}={anchor}|{metric_key}"
         existing = (
-            await session.execute(
-                select(AnalyticsCreativePattern).where(
-                    AnalyticsCreativePattern.platform == platform,
-                    AnalyticsCreativePattern.pattern_key == pattern_key,
+            (
+                await session.execute(
+                    select(AnalyticsCreativePattern).where(
+                        AnalyticsCreativePattern.platform == platform,
+                        AnalyticsCreativePattern.pattern_key == pattern_key,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         pattern = existing or AnalyticsCreativePattern(
             id=f"pat-{platform}-{pattern_key}".replace(" ", "-")[:150],
             platform=platform,

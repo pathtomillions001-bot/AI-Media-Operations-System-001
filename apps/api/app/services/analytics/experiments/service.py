@@ -130,9 +130,7 @@ async def evaluate(
 ) -> list[AnalyticsExperimentResult]:
     """Statistical evaluation → persisted results (deterministic)."""
     if experiment.status not in ("running", "paused", "completed"):
-        raise ExperimentTransitionError(
-            f"cannot evaluate experiment in status {experiment.status}"
-        )
+        raise ExperimentTransitionError(f"cannot evaluate experiment in status {experiment.status}")
     summary_a = stats.summary(values_a)
     summary_b = stats.summary(values_b)
     p_value: float | None
@@ -141,32 +139,31 @@ async def evaluate(
         # Treat values as 0/1 flags.
         x_a = sum(1 for v in values_a if v > 0)
         x_b = sum(1 for v in values_b if v > 0)
-        test = stats.two_proportion_z_test(
-            x_a, len(values_a), x_b, len(values_b)
-        )
+        test = stats.two_proportion_z_test(x_a, len(values_a), x_b, len(values_b))
         p_value = test["p_value"]
     else:
         test = stats.mean_difference_test(values_a, values_b)
         p_value = test.get("p_value")
-    significant = (
-        None if p_value is None else bool(p_value < alpha)
-    )
+    significant = None if p_value is None else bool(p_value < alpha)
     design_note = (
-        "observational study: differences are associations, not causal "
-        "effects"
+        "observational study: differences are associations, not causal effects"
         if experiment.design == "observational"
         else "controlled design; still no guarantee of future results"
     )
 
     # Replace previous results for the same metric (idempotent re-runs).
     existing = (
-        await session.execute(
-            select(AnalyticsExperimentResult).where(
-                AnalyticsExperimentResult.experiment_id == experiment.id,
-                AnalyticsExperimentResult.metric_key == metric_key,
+        (
+            await session.execute(
+                select(AnalyticsExperimentResult).where(
+                    AnalyticsExperimentResult.experiment_id == experiment.id,
+                    AnalyticsExperimentResult.metric_key == metric_key,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     for row in existing:
         await session.delete(row)
 

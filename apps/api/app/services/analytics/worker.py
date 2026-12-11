@@ -30,9 +30,7 @@ logger = logging.getLogger("neuro.analytics.worker")
 SessionFactory = async_sessionmaker[AsyncSession]
 
 
-async def run_once(
-    settings: Settings, session_factory: SessionFactory
-) -> dict[str, Any]:
+async def run_once(settings: Settings, session_factory: SessionFactory) -> dict[str, Any]:
     """One full iteration; returns a summary dict (also used by tests)."""
     from app.models.publishing import PublishingAccount
     from app.services.analytics.alerts.service import (
@@ -51,16 +49,12 @@ async def run_once(
     }
     async with session_factory() as session:
         accounts = (
-            await session.execute(
-                select(PublishingAccount.platform).distinct()
-            )
-        ).scalars().all()
+            (await session.execute(select(PublishingAccount.platform).distinct())).scalars().all()
+        )
         collector = AnalyticsCollector(session, settings)
         for platform in accounts:
             try:
-                run = await collector.run_sync(
-                    str(platform), trigger="worker"
-                )
+                run = await collector.run_sync(str(platform), trigger="worker")
                 if run.status == "failed":
                     summary["runs_failed"].append(run.id)
                 else:
@@ -74,9 +68,7 @@ async def run_once(
                 )
                 summary["baselines"] = len(baselines)
             except Exception as exc:  # noqa: BLE001
-                logger.warning(
-                    "baseline compute failed for %s: %s", platform, exc
-                )
+                logger.warning("baseline compute failed for %s: %s", platform, exc)
         fired = await evaluate_alerts(session, settings=settings)
         summary["alerts_fired"] = len(fired)
         if datetime.now(UTC).hour == settings.analytics_daily_digest_hour:
@@ -97,9 +89,7 @@ class AnalyticsWorkerLoop:
     ) -> None:
         self.settings = settings
         self.session_factory = session_factory
-        self.worker_id = worker_id or (
-            f"analytics-{os.getpid()}-{uuid.uuid4().hex[:8]}"
-        )
+        self.worker_id = worker_id or (f"analytics-{os.getpid()}-{uuid.uuid4().hex[:8]}")
         self.interval_seconds = interval_seconds
         self._stop = asyncio.Event()
 
@@ -124,9 +114,7 @@ class AnalyticsWorkerLoop:
             except Exception:  # noqa: BLE001 — worker never dies
                 logger.exception("analytics worker iteration failed")
             try:
-                await asyncio.wait_for(
-                    self._stop.wait(), timeout=float(self.interval_seconds)
-                )
+                await asyncio.wait_for(self._stop.wait(), timeout=float(self.interval_seconds))
             except TimeoutError:
                 continue
         logger.info("Analytics worker %s stopped", self.worker_id)

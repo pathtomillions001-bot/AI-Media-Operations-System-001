@@ -83,9 +83,7 @@ class InstagramInsightsProvider:
     def __init__(self, send: SendCallable) -> None:
         self._send = send
 
-    async def _get(
-        self, token: str, path: str, params: dict[str, Any]
-    ) -> tuple[HttpResult, str]:
+    async def _get(self, token: str, path: str, params: dict[str, Any]) -> tuple[HttpResult, str]:
         url = f"{API_HOST}/{API_VERSION}/{path.lstrip('/')}"
         try:
             result: HttpResult = await self._send(
@@ -147,13 +145,9 @@ class InstagramInsightsProvider:
             out[name] = value
         return out
 
-    async def list_content(
-        self, token: str, *, limit: int = 100
-    ) -> list[ContentInfo]:
+    async def list_content(self, token: str, *, limit: int = 100) -> list[ContentInfo]:
         # Enumerate recent media for the connected IG user.
-        user_payload_result, url = await self._get(
-            token, "me", {"fields": "id"}
-        )
+        user_payload_result, url = await self._get(token, "me", {"fields": "id"})
         if user_payload_result.status_code >= 400:
             raise classify_http_status(
                 user_payload_result.status_code,
@@ -170,9 +164,7 @@ class InstagramInsightsProvider:
             {"fields": "id,caption,timestamp,media_type", "limit": str(limit)},
         )
         if result.status_code >= 400:
-            raise classify_http_status(
-                result.status_code, endpoint=media_url, body=result.body
-            )
+            raise classify_http_status(result.status_code, endpoint=media_url, body=result.body)
         payload = result.json() or {}
         out: list[ContentInfo] = []
         for item in payload.get("data", []) if isinstance(payload, dict) else []:
@@ -182,9 +174,11 @@ class InstagramInsightsProvider:
             published: datetime | None = None
             if isinstance(ts, str):
                 try:
-                    published = datetime.fromisoformat(
-                        ts.replace("Z", "+00:00")
-                    ).astimezone(UTC).replace(tzinfo=None)
+                    published = (
+                        datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                        .astimezone(UTC)
+                        .replace(tzinfo=None)
+                    )
                 except ValueError:
                     published = None
             out.append(
@@ -217,9 +211,7 @@ class InstagramInsightsProvider:
             except Exception as exc:  # transport level
                 from app.services.analytics.errors import classify_exception
 
-                raise classify_exception(
-                    exc, endpoint=f"/{info.content_ref}/insights"
-                ) from exc
+                raise classify_exception(exc, endpoint=f"/{info.content_ref}/insights") from exc
             if result.status_code >= 400:
                 body_l = result.body.lower()
                 if any(marker in body_l for marker in _UNSUPPORTED_METRIC_MARKERS):
@@ -227,17 +219,14 @@ class InstagramInsightsProvider:
                     result, url = await self._get(
                         token,
                         f"{info.content_ref}/insights",
-                        {"metric": "views,reach,likes,comments,shares",
-                         "period": "lifetime"},
+                        {"metric": "views,reach,likes,comments,shares", "period": "lifetime"},
                     )
                     if result.status_code >= 400:
                         raise classify_http_status(
                             result.status_code, endpoint=url, body=result.body
                         )
                 else:
-                    raise classify_http_status(
-                        result.status_code, endpoint=url, body=result.body
-                    )
+                    raise classify_http_status(result.status_code, endpoint=url, body=result.body)
             values = self._extract_metric_values(result.json())
             if not values:
                 # Empty data set for the whole request → every metric is
@@ -271,11 +260,7 @@ class InstagramInsightsProvider:
                         window_start=window_start,
                         window_end=window_end,
                         source_endpoint=url,
-                        unavailable_reason=(
-                            None
-                            if raw is not None
-                            else "empty_dataset"
-                        ),
+                        unavailable_reason=(None if raw is not None else "empty_dataset"),
                         provenance={
                             "provider": "instagram_insights",
                             "api_metric": api_metric,
@@ -294,14 +279,13 @@ class InstagramInsightsProvider:
         user_result, user_url = await self._get(token, "me", {"fields": "id"})
         if user_result.status_code >= 400:
             raise classify_http_status(
-                user_result.status_code, endpoint=user_url,
+                user_result.status_code,
+                endpoint=user_url,
                 body=user_result.body,
             )
         user_id = str((user_result.json() or {}).get("id", ""))
         if not user_id:
-            raise AnalyticsUnsupportedError(
-                "instagram user id unavailable", endpoint=user_url
-            )
+            raise AnalyticsUnsupportedError("instagram user id unavailable", endpoint=user_url)
         params: dict[str, Any] = {
             "metric": ",".join(ACCOUNT_METRICS),
             "period": "day",
@@ -313,9 +297,7 @@ class InstagramInsightsProvider:
             params["until"] = str(epoch_seconds(window_end))
         result, url = await self._get(token, f"{user_id}/insights", params)
         if result.status_code >= 400:
-            raise classify_http_status(
-                result.status_code, endpoint=url, body=result.body
-            )
+            raise classify_http_status(result.status_code, endpoint=url, body=result.body)
         values = self._extract_metric_values(result.json())
         out: list[MetricSample] = []
         for api_metric, metric_key in _METRIC_KEY_MAP.items():
@@ -352,9 +334,7 @@ class InstagramInsightsProvider:
             )
         return out
 
-    async def fetch_retention(
-        self, token: str, content: ContentInfo
-    ) -> list[RetentionSample]:
+    async def fetch_retention(self, token: str, content: ContentInfo) -> list[RetentionSample]:
         """Instagram exposes no retention curve — honest capability gap."""
         raise AnalyticsUnsupportedError(
             "instagram has no audience retention curve in the insights API",

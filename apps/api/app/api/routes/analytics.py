@@ -51,9 +51,7 @@ def ok(payload: Any, code: int = 200) -> Response:
     )
 
 
-def fail(
-    request: Request, code: str, message: str, status: int = 400
-) -> Response:
+def fail(request: Request, code: str, message: str, status: int = 400) -> Response:
     return Response(
         content=_json(error_payload(request, code=code, message=message)),
         status_code=status,
@@ -145,27 +143,22 @@ async def trigger_sync(request: Request) -> Response:
 async def list_sync_runs(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsSyncRun).order_by(
-        AnalyticsSyncRun.started_at.desc()
-    )
+    stmt = select(AnalyticsSyncRun).order_by(AnalyticsSyncRun.started_at.desc())
     if params.get("platform"):
         stmt = stmt.where(AnalyticsSyncRun.platform == params["platform"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
-        return ok({"items": [_run_projection(r) for r in rows],
-                   "limit": limit, "offset": offset})
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
+        return ok({"items": [_run_projection(r) for r in rows], "limit": limit, "offset": offset})
 
 
 @router.get("/sync/runs/{run_id}")
 async def get_sync_run(request: Request, run_id: str) -> Response:
     async with _db(request).session_factory() as session:
         row = (
-            await session.execute(
-                select(AnalyticsSyncRun).where(AnalyticsSyncRun.id == run_id)
-            )
-        ).scalars().first()
+            (await session.execute(select(AnalyticsSyncRun).where(AnalyticsSyncRun.id == run_id)))
+            .scalars()
+            .first()
+        )
         if row is None:
             return fail(request, "not_found", "sync run not found", 404)
         return ok(_run_projection(row))
@@ -198,16 +191,18 @@ async def list_platforms(request: Request) -> Response:
     async with _db(request).session_factory() as session:
         await seed_metric_definitions(session)
         metrics = (
-            await session.execute(
-                select(AnalyticsMetricDefinition).order_by(
-                    AnalyticsMetricDefinition.platform,
-                    AnalyticsMetricDefinition.metric_key,
+            (
+                await session.execute(
+                    select(AnalyticsMetricDefinition).order_by(
+                        AnalyticsMetricDefinition.platform,
+                        AnalyticsMetricDefinition.metric_key,
+                    )
                 )
             )
-        ).scalars().all()
-        capabilities = (
-            await session.execute(select(AnalyticsPlatformCapability))
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
+        capabilities = (await session.execute(select(AnalyticsPlatformCapability))).scalars().all()
         return ok(
             {
                 "platforms": list(VALID_PLATFORMS),
@@ -253,10 +248,14 @@ async def list_accounts(request: Request) -> Response:
 
     async with _db(request).session_factory() as session:
         rows = (
-            await session.execute(
-                select(PublishingAccount).order_by(PublishingAccount.created_at)
+            (
+                await session.execute(
+                    select(PublishingAccount).order_by(PublishingAccount.created_at)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return ok(
             {
                 "items": [
@@ -286,15 +285,19 @@ async def account_performance(request: Request, platform: str) -> Response:
 
     async with _db(request).session_factory() as session:
         rows = (
-            await session.execute(
-                select(AnalyticsAccountPerformance)
-                .where(
-                    AnalyticsAccountPerformance.platform == platform,
-                    AnalyticsAccountPerformance.window_label == window,
+            (
+                await session.execute(
+                    select(AnalyticsAccountPerformance)
+                    .where(
+                        AnalyticsAccountPerformance.platform == platform,
+                        AnalyticsAccountPerformance.window_label == window,
+                    )
+                    .order_by(AnalyticsAccountPerformance.updated_at.desc())
                 )
-                .order_by(AnalyticsAccountPerformance.updated_at.desc())
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return ok(
             {
                 "items": [
@@ -322,13 +325,17 @@ async def account_snapshots(request: Request, platform: str) -> Response:
 
     async with _db(request).session_factory() as session:
         rows = (
-            await session.execute(
-                select(AnalyticsSnapshot)
-                .where(AnalyticsSnapshot.platform == platform)
-                .order_by(AnalyticsSnapshot.collected_at.desc())
-                .limit(50)
+            (
+                await session.execute(
+                    select(AnalyticsSnapshot)
+                    .where(AnalyticsSnapshot.platform == platform)
+                    .order_by(AnalyticsSnapshot.collected_at.desc())
+                    .limit(50)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return ok(
             {
                 "items": [
@@ -364,9 +371,7 @@ async def list_content(request: Request) -> Response:
         bad = _platform_or_fail(request, params["platform"])
         if bad:
             return bad
-        stmt = stmt.where(
-            AnalyticsContentPerformance.platform == params["platform"]
-        )
+        stmt = stmt.where(AnalyticsContentPerformance.platform == params["platform"])
     sort = params.get("sort", "views")
     sort_col = {
         "views": AnalyticsContentPerformance.views,
@@ -374,9 +379,7 @@ async def list_content(request: Request) -> Response:
     }.get(sort, AnalyticsContentPerformance.views)
     stmt = stmt.order_by(sort_col.desc().nullslast())
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
             {
                 "items": [_content_projection(r) for r in rows],
@@ -403,40 +406,50 @@ def _content_projection(r: Any) -> dict[str, Any]:
 
 
 @router.get("/content/{platform}/{content_ref}")
-async def content_detail(
-    request: Request, platform: str, content_ref: str
-) -> Response:
+async def content_detail(request: Request, platform: str, content_ref: str) -> Response:
     bad = _platform_or_fail(request, platform)
     if bad:
         return bad
     async with _db(request).session_factory() as session:
         perf = (
-            await session.execute(
-                select(AnalyticsContentPerformance).where(
-                    AnalyticsContentPerformance.platform == platform,
-                    AnalyticsContentPerformance.content_ref == content_ref,
+            (
+                await session.execute(
+                    select(AnalyticsContentPerformance).where(
+                        AnalyticsContentPerformance.platform == platform,
+                        AnalyticsContentPerformance.content_ref == content_ref,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         features = (
-            await session.execute(
-                select(AnalyticsCreativeFeature).where(
-                    AnalyticsCreativeFeature.platform == platform,
-                    AnalyticsCreativeFeature.content_ref == content_ref,
+            (
+                await session.execute(
+                    select(AnalyticsCreativeFeature).where(
+                        AnalyticsCreativeFeature.platform == platform,
+                        AnalyticsCreativeFeature.content_ref == content_ref,
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         diagnostics = (
-            await session.execute(
-                select(AnalyticsDiagnostic)
-                .where(
-                    AnalyticsDiagnostic.platform == platform,
-                    AnalyticsDiagnostic.target_ref == content_ref,
+            (
+                await session.execute(
+                    select(AnalyticsDiagnostic)
+                    .where(
+                        AnalyticsDiagnostic.platform == platform,
+                        AnalyticsDiagnostic.target_ref == content_ref,
+                    )
+                    .order_by(AnalyticsDiagnostic.created_at.desc())
+                    .limit(20)
                 )
-                .order_by(AnalyticsDiagnostic.created_at.desc())
-                .limit(20)
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return ok(
             {
                 "performance": _content_projection(perf) if perf else None,
@@ -449,17 +462,13 @@ async def content_detail(
                     }
                     for f in features
                 ],
-                "diagnostics": [
-                    _diagnostic_projection(d) for d in diagnostics
-                ],
+                "diagnostics": [_diagnostic_projection(d) for d in diagnostics],
             }
         )
 
 
 @router.get("/content/{platform}/{content_ref}/retention")
-async def content_retention(
-    request: Request, platform: str, content_ref: str
-) -> Response:
+async def content_retention(request: Request, platform: str, content_ref: str) -> Response:
     bad = _platform_or_fail(request, platform)
     if bad:
         return bad
@@ -468,16 +477,12 @@ async def content_retention(
     )
 
     async with _db(request).session_factory() as session:
-        mapping = await map_retention_to_scenes(
-            session, platform=platform, content_ref=content_ref
-        )
+        mapping = await map_retention_to_scenes(session, platform=platform, content_ref=content_ref)
         return ok(mapping)
 
 
 @router.post("/content/{platform}/{content_ref}/diagnose")
-async def diagnose_content(
-    request: Request, platform: str, content_ref: str
-) -> Response:
+async def diagnose_content(request: Request, platform: str, content_ref: str) -> Response:
     bad = _platform_or_fail(request, platform)
     if bad:
         return bad
@@ -530,22 +535,15 @@ def _diagnostic_projection(d: AnalyticsDiagnostic) -> dict[str, Any]:
 async def list_diagnostics(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsDiagnostic).order_by(
-        AnalyticsDiagnostic.created_at.desc()
-    )
+    stmt = select(AnalyticsDiagnostic).order_by(AnalyticsDiagnostic.created_at.desc())
     if params.get("platform"):
         stmt = stmt.where(AnalyticsDiagnostic.platform == params["platform"])
     if params.get("target_ref"):
-        stmt = stmt.where(
-            AnalyticsDiagnostic.target_ref == params["target_ref"]
-        )
+        stmt = stmt.where(AnalyticsDiagnostic.target_ref == params["target_ref"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
-            {"items": [_diagnostic_projection(r) for r in rows],
-             "limit": limit, "offset": offset}
+            {"items": [_diagnostic_projection(r) for r in rows], "limit": limit, "offset": offset}
         )
 
 
@@ -560,7 +558,8 @@ async def run_account_diagnostics(request: Request) -> Response:
     metric_keys = data.get("metric_keys") or ["views"]
     if not isinstance(content_refs, list) or not isinstance(metric_keys, list):
         return fail(
-            request, "invalid_body",
+            request,
+            "invalid_body",
             "content_refs and metric_keys must be lists",
         )
     from app.services.analytics.diagnostics.engine import (
@@ -588,21 +587,13 @@ async def run_account_diagnostics(request: Request) -> Response:
 async def list_creative_features(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsCreativeFeature).order_by(
-        AnalyticsCreativeFeature.captured_at.desc()
-    )
+    stmt = select(AnalyticsCreativeFeature).order_by(AnalyticsCreativeFeature.captured_at.desc())
     if params.get("platform"):
-        stmt = stmt.where(
-            AnalyticsCreativeFeature.platform == params["platform"]
-        )
+        stmt = stmt.where(AnalyticsCreativeFeature.platform == params["platform"])
     if params.get("content_ref"):
-        stmt = stmt.where(
-            AnalyticsCreativeFeature.content_ref == params["content_ref"]
-        )
+        stmt = stmt.where(AnalyticsCreativeFeature.content_ref == params["content_ref"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
             {
                 "items": [
@@ -645,9 +636,7 @@ async def capture_creative_features(request: Request) -> Response:
                 f"could not enumerate content: {exc}",
                 502,
             )
-        changed = await capture_features(
-            session, platform=platform, contents=contents
-        )
+        changed = await capture_features(session, platform=platform, contents=contents)
         return ok({"captured": changed, "contents": len(contents)}, 201)
 
 
@@ -655,29 +644,19 @@ async def capture_creative_features(request: Request) -> Response:
 async def list_creative_patterns(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsCreativePattern).order_by(
-        AnalyticsCreativePattern.computed_at.desc()
-    )
+    stmt = select(AnalyticsCreativePattern).order_by(AnalyticsCreativePattern.computed_at.desc())
     if params.get("platform"):
-        stmt = stmt.where(
-            AnalyticsCreativePattern.platform == params["platform"]
-        )
+        stmt = stmt.where(AnalyticsCreativePattern.platform == params["platform"])
     if params.get("metric_key"):
-        stmt = stmt.where(
-            AnalyticsCreativePattern.metric_key == params["metric_key"]
-        )
+        stmt = stmt.where(AnalyticsCreativePattern.metric_key == params["metric_key"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
             {
                 "items": [_pattern_projection(r) for r in rows],
                 "limit": limit,
                 "offset": offset,
-                "causality_note": (
-                    "All patterns are associations, never proven causes."
-                ),
+                "causality_note": ("All patterns are associations, never proven causes."),
             }
         )
 
@@ -717,9 +696,7 @@ async def compute_patterns(request: Request) -> Response:
             metric_key=str(data.get("metric_key", "engagement_rate_percent")),
             settings=_settings(request),
         )
-        return ok(
-            {"items": [_pattern_projection(p) for p in patterns]}, 201
-        )
+        return ok({"items": [_pattern_projection(p) for p in patterns]}, 201)
 
 
 # ── baselines ────────────────────────────────────────────────────────────
@@ -727,9 +704,7 @@ async def compute_patterns(request: Request) -> Response:
 async def list_baselines(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsBaseline).order_by(
-        AnalyticsBaseline.computed_at.desc()
-    )
+    stmt = select(AnalyticsBaseline).order_by(AnalyticsBaseline.computed_at.desc())
     if params.get("platform"):
         stmt = stmt.where(AnalyticsBaseline.platform == params["platform"])
     if params.get("metric_key"):
@@ -737,12 +712,9 @@ async def list_baselines(request: Request) -> Response:
     if params.get("scope"):
         stmt = stmt.where(AnalyticsBaseline.scope == params["scope"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
-            {"items": [_baseline_projection(r) for r in rows],
-             "limit": limit, "offset": offset}
+            {"items": [_baseline_projection(r) for r in rows], "limit": limit, "offset": offset}
         )
 
 
@@ -821,20 +793,15 @@ def _experiment_projection(e: AnalyticsExperiment) -> dict[str, Any]:
 async def list_experiments(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsExperiment).order_by(
-        AnalyticsExperiment.created_at.desc()
-    )
+    stmt = select(AnalyticsExperiment).order_by(AnalyticsExperiment.created_at.desc())
     if params.get("status"):
         stmt = stmt.where(AnalyticsExperiment.status == params["status"])
     if params.get("platform"):
         stmt = stmt.where(AnalyticsExperiment.platform == params["platform"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
-            {"items": [_experiment_projection(r) for r in rows],
-             "limit": limit, "offset": offset}
+            {"items": [_experiment_projection(r) for r in rows], "limit": limit, "offset": offset}
         )
 
 
@@ -842,9 +809,7 @@ async def list_experiments(request: Request) -> Response:
 async def create_experiment(request: Request) -> Response:
     data = await _body(request)
     if not data.get("name") or not data.get("hypothesis"):
-        return fail(
-            request, "invalid_body", "name and hypothesis are required"
-        )
+        return fail(request, "invalid_body", "name and hypothesis are required")
     design = str(data.get("design", "observational"))
     from app.services.analytics.experiments.service import create_experiment
 
@@ -868,16 +833,16 @@ async def create_experiment(request: Request) -> Response:
         return ok(_experiment_projection(experiment), 201)
 
 
-async def _load_experiment(
-    session: Any, experiment_id: str
-) -> AnalyticsExperiment | None:
+async def _load_experiment(session: Any, experiment_id: str) -> AnalyticsExperiment | None:
     row: Any = (
-        await session.execute(
-            select(AnalyticsExperiment).where(
-                AnalyticsExperiment.id == experiment_id
+        (
+            await session.execute(
+                select(AnalyticsExperiment).where(AnalyticsExperiment.id == experiment_id)
             )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     return cast(AnalyticsExperiment | None, row)
 
 
@@ -893,12 +858,16 @@ async def get_experiment(request: Request, experiment_id: str) -> Response:
         if experiment is None:
             return fail(request, "not_found", "experiment not found", 404)
         results = (
-            await session.execute(
-                select(AnalyticsExperimentResult).where(
-                    AnalyticsExperimentResult.experiment_id == experiment.id
+            (
+                await session.execute(
+                    select(AnalyticsExperimentResult).where(
+                        AnalyticsExperimentResult.experiment_id == experiment.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         payload = _experiment_projection(experiment)
         payload["results"] = [
             {
@@ -948,9 +917,7 @@ async def submit_experiment(request: Request, experiment_id: str) -> Response:
         experiment = await _load_experiment(session, experiment_id)
         if experiment is None:
             return fail(request, "not_found", "experiment not found", 404)
-        response = _transition_response(
-            request, session, experiment, submit_for_approval
-        )
+        response = _transition_response(request, session, experiment, submit_for_approval)
         if response.status_code != 200:
             return response
         await session.commit()
@@ -967,9 +934,7 @@ async def approve_experiment(request: Request, experiment_id: str) -> Response:
         experiment = await _load_experiment(session, experiment_id)
         if experiment is None:
             return fail(request, "not_found", "experiment not found", 404)
-        response = _transition_response(
-            request, session, experiment, approve, actor=actor
-        )
+        response = _transition_response(request, session, experiment, approve, actor=actor)
         if response.status_code != 200:
             return response
         await session.commit()
@@ -1023,9 +988,7 @@ async def pause_experiment(request: Request, experiment_id: str) -> Response:
         experiment = await _load_experiment(session, experiment_id)
         if experiment is None:
             return fail(request, "not_found", "experiment not found", 404)
-        response = _transition_response(
-            request, session, experiment, transition, "paused"
-        )
+        response = _transition_response(request, session, experiment, transition, "paused")
         if response.status_code != 200:
             return response
         await session.commit()
@@ -1040,9 +1003,7 @@ async def complete_experiment(request: Request, experiment_id: str) -> Response:
         experiment = await _load_experiment(session, experiment_id)
         if experiment is None:
             return fail(request, "not_found", "experiment not found", 404)
-        response = _transition_response(
-            request, session, experiment, transition, "completed"
-        )
+        response = _transition_response(request, session, experiment, transition, "completed")
         if response.status_code != 200:
             return response
         await session.commit()
@@ -1055,9 +1016,7 @@ async def evaluate_experiment(request: Request, experiment_id: str) -> Response:
     metric_key = str(data.get("metric_key", ""))
     values_a = data.get("values_a")
     values_b = data.get("values_b")
-    if not metric_key or not isinstance(values_a, list) or not isinstance(
-        values_b, list
-    ):
+    if not metric_key or not isinstance(values_a, list) or not isinstance(values_b, list):
         return fail(
             request,
             "invalid_body",
@@ -1135,18 +1094,17 @@ def _recommendation_projection(r: AnalyticsRecommendation) -> dict[str, Any]:
 async def list_recommendations(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsRecommendation).order_by(
-        AnalyticsRecommendation.created_at.desc()
-    )
+    stmt = select(AnalyticsRecommendation).order_by(AnalyticsRecommendation.created_at.desc())
     if params.get("status"):
         stmt = stmt.where(AnalyticsRecommendation.status == params["status"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
-            {"items": [_recommendation_projection(r) for r in rows],
-             "limit": limit, "offset": offset}
+            {
+                "items": [_recommendation_projection(r) for r in rows],
+                "limit": limit,
+                "offset": offset,
+            }
         )
 
 
@@ -1163,15 +1121,11 @@ async def generate_recommendations(request: Request) -> Response:
             objective=data.get("objective"),
             min_abs_delta=float(data.get("min_abs_delta", 15.0)),
         )
-        return ok(
-            {"items": [_recommendation_projection(r) for r in rows]}, 201
-        )
+        return ok({"items": [_recommendation_projection(r) for r in rows]}, 201)
 
 
 @router.post("/strategy/recommendations/{recommendation_id}/decide")
-async def decide_recommendation(
-    request: Request, recommendation_id: str
-) -> Response:
+async def decide_recommendation(request: Request, recommendation_id: str) -> Response:
     data = await _body(request)
     action = str(data.get("action", ""))
     actor = str(data.get("actor", "")).strip() or await _actor(request)
@@ -1179,12 +1133,16 @@ async def decide_recommendation(
 
     async with _db(request).session_factory() as session:
         row = (
-            await session.execute(
-                select(AnalyticsRecommendation).where(
-                    AnalyticsRecommendation.id == recommendation_id
+            (
+                await session.execute(
+                    select(AnalyticsRecommendation).where(
+                        AnalyticsRecommendation.id == recommendation_id
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if row is None:
             return fail(request, "not_found", "recommendation not found", 404)
         try:
@@ -1218,21 +1176,18 @@ def _learning_projection(item: AnalyticsLearning) -> dict[str, Any]:
 async def list_learnings(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsLearning).order_by(
-        AnalyticsLearning.updated_at.desc()
-    )
+    stmt = select(AnalyticsLearning).order_by(AnalyticsLearning.updated_at.desc())
     if params.get("state"):
-        stmt = stmt.where(
-            AnalyticsLearning.lifecycle_state == params["state"]
-        )
+        stmt = stmt.where(AnalyticsLearning.lifecycle_state == params["state"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
-            {"items": [_learning_projection(r) for r in rows],
-             "limit": limit, "offset": offset,
-             "lifecycle_states": list(_lifecycle_states())}
+            {
+                "items": [_learning_projection(r) for r in rows],
+                "limit": limit,
+                "offset": offset,
+                "lifecycle_states": list(_lifecycle_states()),
+            }
         )
 
 
@@ -1248,12 +1203,14 @@ async def get_learning(request: Request, learning_id: str) -> Response:
 
     async with _db(request).session_factory() as session:
         row = (
-            await session.execute(
-                select(AnalyticsLearning).where(
-                    AnalyticsLearning.id == learning_id
+            (
+                await session.execute(
+                    select(AnalyticsLearning).where(AnalyticsLearning.id == learning_id)
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if row is None:
             return fail(request, "not_found", "learning not found", 404)
         approvals = await approvals_for(session, row.id)
@@ -1290,9 +1247,7 @@ async def propose_learning(request: Request) -> Response:
     required = ("learning_key", "title", "statement")
     missing = [k for k in required if not data.get(k)]
     if missing:
-        return fail(
-            request, "invalid_body", f"missing fields: {', '.join(missing)}"
-        )
+        return fail(request, "invalid_body", f"missing fields: {', '.join(missing)}")
     applies_to = data.get("applies_to") or []
     if not isinstance(applies_to, list):
         return fail(request, "invalid_body", "applies_to must be a list")
@@ -1323,12 +1278,14 @@ async def act_on_learning(request: Request, learning_id: str) -> Response:
 
     async with _db(request).session_factory() as session:
         row = (
-            await session.execute(
-                select(AnalyticsLearning).where(
-                    AnalyticsLearning.id == learning_id
+            (
+                await session.execute(
+                    select(AnalyticsLearning).where(AnalyticsLearning.id == learning_id)
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if row is None:
             return fail(request, "not_found", "learning not found", 404)
         try:
@@ -1362,26 +1319,24 @@ async def learning_feedback(request: Request, phase: int) -> Response:
 
 
 @router.post("/learning/{learning_id}/patch-decision")
-async def learning_patch_decision(
-    request: Request, learning_id: str
-) -> Response:
+async def learning_patch_decision(request: Request, learning_id: str) -> Response:
     data = await _body(request)
     phase = data.get("phase")
     actor = str(data.get("actor", "")).strip() or await _actor(request)
     if not isinstance(phase, int) or "applied" not in data:
-        return fail(
-            request, "invalid_body", "phase (int) and applied (bool) required"
-        )
+        return fail(request, "invalid_body", "phase (int) and applied (bool) required")
     from app.services.analytics.learning.service import record_patch_decision
 
     async with _db(request).session_factory() as session:
         row = (
-            await session.execute(
-                select(AnalyticsLearning).where(
-                    AnalyticsLearning.id == learning_id
+            (
+                await session.execute(
+                    select(AnalyticsLearning).where(AnalyticsLearning.id == learning_id)
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if row is None:
             return fail(request, "not_found", "learning not found", 404)
         approval = await record_patch_decision(
@@ -1451,16 +1406,11 @@ async def generate_report(request: Request) -> Response:
 async def list_reports(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsReport).order_by(
-        AnalyticsReport.generated_at.desc()
-    )
+    stmt = select(AnalyticsReport).order_by(AnalyticsReport.generated_at.desc())
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
-            {"items": [_report_projection(r) for r in rows],
-             "limit": limit, "offset": offset}
+            {"items": [_report_projection(r) for r in rows], "limit": limit, "offset": offset}
         )
 
 
@@ -1472,12 +1422,10 @@ async def get_report(request: Request, report_id: str) -> Response:
 
     async with _db(request).session_factory() as session:
         row = (
-            await session.execute(
-                select(AnalyticsReport).where(
-                    AnalyticsReport.id == report_id
-                )
-            )
-        ).scalars().first()
+            (await session.execute(select(AnalyticsReport).where(AnalyticsReport.id == report_id)))
+            .scalars()
+            .first()
+        )
         if row is None:
             return fail(request, "not_found", "report not found", 404)
         payload = _report_projection(row, full=True)
@@ -1507,12 +1455,14 @@ def _alert_config_projection(c: AnalyticsAlertConfig) -> dict[str, Any]:
 async def list_alert_configs(request: Request) -> Response:
     async with _db(request).session_factory() as session:
         rows = (
-            await session.execute(
-                select(AnalyticsAlertConfig).order_by(
-                    AnalyticsAlertConfig.created_at.desc()
+            (
+                await session.execute(
+                    select(AnalyticsAlertConfig).order_by(AnalyticsAlertConfig.created_at.desc())
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return ok({"items": [_alert_config_projection(r) for r in rows]})
 
 
@@ -1522,9 +1472,7 @@ async def create_alert_config(request: Request) -> Response:
     required = ("name", "metric_key", "threshold")
     missing = [k for k in required if k not in data]
     if missing:
-        return fail(
-            request, "invalid_body", f"missing fields: {', '.join(missing)}"
-        )
+        return fail(request, "invalid_body", f"missing fields: {', '.join(missing)}")
     from app.services.analytics.alerts.service import create_config
 
     try:
@@ -1537,9 +1485,7 @@ async def create_alert_config(request: Request) -> Response:
             account_ref=data.get("account_ref"),
             window_label=str(data.get("window", "7d")),
             cooldown_minutes=(
-                int(data["cooldown_minutes"])
-                if data.get("cooldown_minutes") is not None
-                else None
+                int(data["cooldown_minutes"]) if data.get("cooldown_minutes") is not None else None
             ),
             settings=_settings(request),
         )
@@ -1560,17 +1506,17 @@ async def set_alert_enabled(request: Request, config_id: str) -> Response:
 
     async with _db(request).session_factory() as session:
         config = (
-            await session.execute(
-                select(AnalyticsAlertConfig).where(
-                    AnalyticsAlertConfig.id == config_id
+            (
+                await session.execute(
+                    select(AnalyticsAlertConfig).where(AnalyticsAlertConfig.id == config_id)
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if config is None:
             return fail(request, "not_found", "alert config not found", 404)
-        updated = await set_enabled(
-            session, config, bool(data["enabled"])
-        )
+        updated = await set_enabled(session, config, bool(data["enabled"]))
         return ok(_alert_config_projection(updated))
 
 
@@ -1578,13 +1524,9 @@ async def set_alert_enabled(request: Request, config_id: str) -> Response:
 async def alert_history(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsAlertHistory).order_by(
-        AnalyticsAlertHistory.fired_at.desc()
-    )
+    stmt = select(AnalyticsAlertHistory).order_by(AnalyticsAlertHistory.fired_at.desc())
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
             {
                 "items": [
@@ -1628,19 +1570,13 @@ async def alert_digest(request: Request) -> Response:
 async def data_quality(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsDataQuality).order_by(
-        AnalyticsDataQuality.raised_at.desc()
-    )
+    stmt = select(AnalyticsDataQuality).order_by(AnalyticsDataQuality.raised_at.desc())
     if params.get("issue_type"):
-        stmt = stmt.where(
-            AnalyticsDataQuality.issue_type == params["issue_type"]
-        )
+        stmt = stmt.where(AnalyticsDataQuality.issue_type == params["issue_type"])
     if params.get("severity"):
         stmt = stmt.where(AnalyticsDataQuality.severity == params["severity"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
             {
                 "items": [
@@ -1667,17 +1603,13 @@ async def data_quality(request: Request) -> Response:
 async def api_errors(request: Request) -> Response:
     params = dict(request.query_params)
     limit, offset = _paginate(params)
-    stmt = select(AnalyticsApiError).order_by(
-        AnalyticsApiError.occurred_at.desc()
-    )
+    stmt = select(AnalyticsApiError).order_by(AnalyticsApiError.occurred_at.desc())
     if params.get("platform"):
         stmt = stmt.where(AnalyticsApiError.platform == params["platform"])
     if params.get("error_class"):
         stmt = stmt.where(AnalyticsApiError.error_class == params["error_class"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
             {
                 "items": [
@@ -1707,21 +1639,13 @@ async def list_observations(request: Request) -> Response:
         AnalyticsNormalisedObservation.created_at.desc()
     )
     if params.get("platform"):
-        stmt = stmt.where(
-            AnalyticsNormalisedObservation.platform == params["platform"]
-        )
+        stmt = stmt.where(AnalyticsNormalisedObservation.platform == params["platform"])
     if params.get("metric_key"):
-        stmt = stmt.where(
-            AnalyticsNormalisedObservation.metric_key == params["metric_key"]
-        )
+        stmt = stmt.where(AnalyticsNormalisedObservation.metric_key == params["metric_key"])
     if params.get("content_ref"):
-        stmt = stmt.where(
-            AnalyticsNormalisedObservation.content_ref == params["content_ref"]
-        )
+        stmt = stmt.where(AnalyticsNormalisedObservation.content_ref == params["content_ref"])
     async with _db(request).session_factory() as session:
-        rows = (
-            await session.execute(stmt.limit(limit).offset(offset))
-        ).scalars().all()
+        rows = (await session.execute(stmt.limit(limit).offset(offset))).scalars().all()
         return ok(
             {
                 "items": [

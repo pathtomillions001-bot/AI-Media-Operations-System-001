@@ -82,11 +82,7 @@ async def aggregate_window(
     view_metric = _VIEW_METRIC.get(platform)
     content_count = 0
     for content_ref, metrics in by_content.items():
-        views = (
-            metrics[view_metric].value
-            if view_metric and view_metric in metrics
-            else None
-        )
+        views = metrics[view_metric].value if view_metric and view_metric in metrics else None
         terms: dict[str, float] = {}
         available_terms: list[str] = []
         for metric_key, friendly in _ENGAGEMENT_TERMS:
@@ -103,46 +99,38 @@ async def aggregate_window(
         )
         warnings: list[Any] = []
         if views is None and view_metric:
-            warnings.append(
-                {"metric": view_metric, "state": "unavailable_not_zero"}
-            )
+            warnings.append({"metric": view_metric, "state": "unavailable_not_zero"})
         if rate is None and rate_reason:
-            warnings.append({"metric": "engagement_rate_percent",
-                             "state": rate_reason})
-        if any(
-            getattr(row, "quality", "ok") != "ok"
-            for row in metrics.values()
-        ):
+            warnings.append({"metric": "engagement_rate_percent", "state": rate_reason})
+        if any(getattr(row, "quality", "ok") != "ok" for row in metrics.values()):
             warnings.append("normalisation_quality_flag_present")
 
         existing = (
-            await session.execute(
-                select(AnalyticsContentPerformance).where(
-                    AnalyticsContentPerformance.platform == platform,
-                    AnalyticsContentPerformance.content_ref == content_ref,
-                    AnalyticsContentPerformance.window_label == window_label,
+            (
+                await session.execute(
+                    select(AnalyticsContentPerformance).where(
+                        AnalyticsContentPerformance.platform == platform,
+                        AnalyticsContentPerformance.content_ref == content_ref,
+                        AnalyticsContentPerformance.window_label == window_label,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         perf = existing or AnalyticsContentPerformance(
-            id=(
-                f"cp-{platform}-{content_ref}-{window_label}"
-            ).replace(" ", "-")[:150],
+            id=(f"cp-{platform}-{content_ref}-{window_label}").replace(" ", "-")[:150],
             platform=platform,
             content_ref=content_ref,
             window_label=window_label,
         )
-        perf.account_ref = next(
-            (r.account_ref for r in metrics.values() if r.account_ref), None
-        )
+        perf.account_ref = next((r.account_ref for r in metrics.values() if r.account_ref), None)
         perf.window_start = window_start
         perf.window_end = window_end
         perf.views = views
         perf.engagement = engagements
         perf.engagement_rate = rate
-        perf.metrics = {
-            key: row.value for key, row in sorted(metrics.items())
-        }
+        perf.metrics = {key: row.value for key, row in sorted(metrics.items())}
         perf.quality_warnings = warnings
         perf.updated_at = _utcnow()
         if existing is None:
@@ -165,18 +153,20 @@ async def aggregate_window(
             None,
         )
         acct_existing = (
-            await session.execute(
-                select(AnalyticsAccountPerformance).where(
-                    AnalyticsAccountPerformance.platform == platform,
-                    AnalyticsAccountPerformance.account_ref == account_ref,
-                    AnalyticsAccountPerformance.window_label == window_label,
+            (
+                await session.execute(
+                    select(AnalyticsAccountPerformance).where(
+                        AnalyticsAccountPerformance.platform == platform,
+                        AnalyticsAccountPerformance.account_ref == account_ref,
+                        AnalyticsAccountPerformance.window_label == window_label,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         acct_perf = acct_existing or AnalyticsAccountPerformance(
-            id=(
-                f"ap-{platform}-{account_ref}-{window_label}"
-            ).replace(" ", "-")[:150],
+            id=(f"ap-{platform}-{account_ref}-{window_label}").replace(" ", "-")[:150],
             platform=platform,
             account_ref=account_ref,
             window_label=window_label,
@@ -199,23 +189,24 @@ async def aggregate_window(
             delta = datetime.now(UTC).replace(tzinfo=None) - window_end
             freshness = round(delta.total_seconds() / 3600.0, 2)
         existing_snap = (
-            await session.execute(
-                select(AnalyticsSnapshot).where(
-                    AnalyticsSnapshot.platform == platform,
-                    AnalyticsSnapshot.account_ref == account_ref,
-                    AnalyticsSnapshot.window_label == window_label,
-                    AnalyticsSnapshot.collected_at >= (
-                        _utcnow() - timedelta(hours=1)
-                    ),
+            (
+                await session.execute(
+                    select(AnalyticsSnapshot).where(
+                        AnalyticsSnapshot.platform == platform,
+                        AnalyticsSnapshot.account_ref == account_ref,
+                        AnalyticsSnapshot.window_label == window_label,
+                        AnalyticsSnapshot.collected_at >= (_utcnow() - timedelta(hours=1)),
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if existing_snap is None:
             session.add(
                 AnalyticsSnapshot(
                     id=(
-                        f"snap-{platform}-{account_ref}-"
-                        f"{window_label}-{int(_utcnow().timestamp())}"
+                        f"snap-{platform}-{account_ref}-{window_label}-{int(_utcnow().timestamp())}"
                     )[:150],
                     platform=platform,
                     account_ref=account_ref,
@@ -238,8 +229,7 @@ async def aggregate_window(
                                 "note": "recent values may still be settling",
                             }
                         ]
-                        if freshness is not None
-                        and freshness < definition_delay
+                        if freshness is not None and freshness < definition_delay
                         else []
                     ),
                     sync_run_id=sync_run_id,

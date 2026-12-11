@@ -65,9 +65,7 @@ def classify_http_status(status_code: int, *, endpoint: str = "", body: str = ""
     lowered = body.lower()
     # Quota messages can arrive on 400/403/429 — check before status mapping.
     if "quota" in lowered and ("exceeded" in lowered or "limit" in lowered):
-        return AnalyticsQuotaError(
-            "quota exceeded", endpoint=endpoint, status_code=status_code
-        )
+        return AnalyticsQuotaError("quota exceeded", endpoint=endpoint, status_code=status_code)
     if status_code in (401, 403):
         if "rate" in lowered and "limit" in lowered:
             return AnalyticsRateLimitError(
@@ -77,13 +75,9 @@ def classify_http_status(status_code: int, *, endpoint: str = "", body: str = ""
             f"authorization failed ({status_code})", endpoint=endpoint, status_code=status_code
         )
     if status_code == 429:
-        return AnalyticsRateLimitError(
-            "rate limited", endpoint=endpoint, status_code=status_code
-        )
+        return AnalyticsRateLimitError("rate limited", endpoint=endpoint, status_code=status_code)
     if status_code == 400 and ("quota" in lowered or "exceeded" in lowered):
-        return AnalyticsQuotaError(
-            "quota exceeded", endpoint=endpoint, status_code=status_code
-        )
+        return AnalyticsQuotaError("quota exceeded", endpoint=endpoint, status_code=status_code)
     if status_code in (404, 410, 501):
         return AnalyticsUnsupportedError(
             f"unsupported or missing resource ({status_code})",

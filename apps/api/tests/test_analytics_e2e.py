@@ -25,8 +25,7 @@ from tests.analytics_fakes import (
 STEP = "=" * 20 + " STEP {} " + "=" * 20
 
 
-async def test_phase10_e2e_17_steps(app: Any, client: Any,
-                                    admin_headers: dict[str, str]) -> None:
+async def test_phase10_e2e_17_steps(app: Any, client: Any, admin_headers: dict[str, str]) -> None:
     from app.models.analytics import (
         AnalyticsAccountPerformance,
         AnalyticsAlertHistory,
@@ -55,9 +54,7 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         await seed_metric_definitions(session)
         from app.models.analytics import AnalyticsMetricDefinition
 
-        metrics = (
-            await session.execute(select(AnalyticsMetricDefinition))
-        ).scalars().all()
+        metrics = (await session.execute(select(AnalyticsMetricDefinition))).scalars().all()
         assert len(metrics) > 30
         assert all(m.source_url or m.category == "derived" for m in metrics)
         assert all(m.last_verified is not None for m in metrics)
@@ -66,8 +63,8 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
     print(STEP.format(2))
     fixtures = {
         "youtube": [YT_LONG, YT_SHORT_1, YT_SHORT_2],  # 1 long + 2 shorts
-        "instagram": [IG_REEL],                        # 1 reel
-        "tiktok": [TT_VIDEO],                          # 1 video
+        "instagram": [IG_REEL],  # 1 reel
+        "tiktok": [TT_VIDEO],  # 1 video
     }
     assert SYNTHETIC_DATASET == "synthetic_phase10_test_fixture"
     assert len(fixtures["youtube"]) == 3
@@ -92,9 +89,7 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         )
         runs = {}
         for platform in ("youtube", "instagram", "tiktok"):
-            runs[platform] = await collector.run_sync(
-                platform, trigger="backfill", backfill=True
-            )
+            runs[platform] = await collector.run_sync(platform, trigger="backfill", backfill=True)
         assert all(r.status in ("succeeded", "partial") for r in runs.values())
         assert all(r.items_collected > 0 for r in runs.values())
 
@@ -102,19 +97,18 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
     print(STEP.format(5))
     async with session_factory() as session:
         raw_rows = (
-            await session.execute(
-                select(AnalyticsRawObservation).where(
-                    AnalyticsRawObservation.sync_run_id.in_(
-                        [r.id for r in runs.values()]
+            (
+                await session.execute(
+                    select(AnalyticsRawObservation).where(
+                        AnalyticsRawObservation.sync_run_id.in_([r.id for r in runs.values()])
                     )
                 )
             )
-        ).scalars().all()
-        assert len(raw_rows) == sum(r.items_collected for r in runs.values())
-        assert all(
-            row.provenance.get("dataset") == SYNTHETIC_DATASET
-            for row in raw_rows
+            .scalars()
+            .all()
         )
+        assert len(raw_rows) == sum(r.items_collected for r in runs.values())
+        assert all(row.provenance.get("dataset") == SYNTHETIC_DATASET for row in raw_rows)
         assert all(len(row.payload_hash) == 64 for row in raw_rows)
         # raw rows never modified by normalisation (append-only contract)
         assert all(row.value_num is not None or row.value_str for row in raw_rows)
@@ -124,84 +118,83 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
     async with session_factory() as session:
         # the deliberately missing metric produced NO zero row
         leaked = (
-            await session.execute(
-                select(AnalyticsNormalisedObservation).where(
-                    AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
-                    AnalyticsNormalisedObservation.metric_key == "yt_comments",
+            (
+                await session.execute(
+                    select(AnalyticsNormalisedObservation).where(
+                        AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
+                        AnalyticsNormalisedObservation.metric_key == "yt_comments",
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert leaked == []
         quality = (
-            await session.execute(
-                select(AnalyticsDataQuality).where(
-                    AnalyticsDataQuality.issue_type == "missing_value"
+            (
+                await session.execute(
+                    select(AnalyticsDataQuality).where(
+                        AnalyticsDataQuality.issue_type == "missing_value"
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert quality, "missing value must be recorded as a quality event"
         # genuine zeros (if any) would have been preserved: check a real value
         views = (
-            await session.execute(
-                select(AnalyticsNormalisedObservation).where(
-                    AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
-                    AnalyticsNormalisedObservation.metric_key == "yt_views",
+            (
+                await session.execute(
+                    select(AnalyticsNormalisedObservation).where(
+                        AnalyticsNormalisedObservation.content_ref == YT_SHORT_2,
+                        AnalyticsNormalisedObservation.metric_key == "yt_views",
+                    )
                 )
             )
-        ).scalars().one()
-        assert views.value == 900.0
-        assert views.normalisation_version == (
-            settings.analytics_normalisation_version
+            .scalars()
+            .one()
         )
+        assert views.value == 900.0
+        assert views.normalisation_version == (settings.analytics_normalisation_version)
 
     # ── STEP 7: window aggregation → performance + snapshots ────────────
     print(STEP.format(7))
     async with session_factory() as session:
-        perf_rows = (
-            await session.execute(select(AnalyticsContentPerformance))
-        ).scalars().all()
+        perf_rows = (await session.execute(select(AnalyticsContentPerformance))).scalars().all()
         perf_keys = {(r.platform, r.content_ref) for r in perf_rows}
         assert ("youtube", YT_LONG) in perf_keys
         assert ("youtube", YT_SHORT_1) in perf_keys
         assert ("youtube", YT_SHORT_2) in perf_keys
         assert ("instagram", IG_REEL) in perf_keys
         assert ("tiktok", TT_VIDEO) in perf_keys
-        long_perf = next(
-            r for r in perf_rows if r.content_ref == YT_LONG
-        )
+        long_perf = next(r for r in perf_rows if r.content_ref == YT_LONG)
         assert long_perf.views == 400.0
         assert long_perf.engagement_rate is not None  # derived formula
         # missing comments on SHORT_2: rate computed from available terms only
         short2 = next(r for r in perf_rows if r.content_ref == YT_SHORT_2)
         assert short2.engagement_rate is not None
-        accounts = (
-            await session.execute(select(AnalyticsAccountPerformance))
-        ).scalars().all()
+        accounts = (await session.execute(select(AnalyticsAccountPerformance))).scalars().all()
         assert len(accounts) >= 3  # one per platform at least
-        snapshots = (
-            await session.execute(select(AnalyticsSnapshot))
-        ).scalars().all()
+        snapshots = (await session.execute(select(AnalyticsSnapshot))).scalars().all()
         assert len(snapshots) >= 3
         assert all(s.window_label == "7d" for s in snapshots)
 
     # ── STEP 8: baselines with min-sample + age windows ─────────────────
     print(STEP.format(8))
     async with session_factory() as session:
-        baselines = await compute_baselines(
-            session, platform="youtube", settings=settings
-        )
+        baselines = await compute_baselines(session, platform="youtube", settings=settings)
         views_base = next(b for b in baselines if b.metric_key == "yt_views")
         assert views_base.min_sample_met is True
         assert views_base.sample_size >= 2
         assert views_base.median is not None
         assert views_base.age_window_hours >= settings.analytics_baseline_min_age_hours
-        assert views_base.normalisation_version == (
-            settings.analytics_normalisation_version
-        )
+        assert views_base.normalisation_version == (settings.analytics_normalisation_version)
         # strict gate: same data, higher min_sample → unpublished median
         # (separate window label so the 7d baseline is not clobbered)
         strict = await compute_baselines(
-            session, platform="youtube",
+            session,
+            platform="youtube",
             settings=make_settings(analytics_min_sample_size=999),
             window_label="28d",
         )
@@ -226,8 +219,10 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         assert diagnostic is not None
         assert diagnostic.evidence[0]["observed"] == 400.0
         assert diagnostic.classification in (
-            "well_below_baseline", "below_baseline",
-            "within_baseline_range", "above_baseline",
+            "well_below_baseline",
+            "below_baseline",
+            "within_baseline_range",
+            "above_baseline",
             "well_above_baseline",
         )
         for hypothesis in diagnostic.hypotheses:
@@ -241,16 +236,18 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         )
 
         points = (
-            await session.execute(
-                select(AnalyticsRetentionPoint).where(
-                    AnalyticsRetentionPoint.content_ref == YT_LONG
+            (
+                await session.execute(
+                    select(AnalyticsRetentionPoint).where(
+                        AnalyticsRetentionPoint.content_ref == YT_LONG
+                    )
                 )
             )
-        ).scalars().all()
-        assert len(points) == 10  # curve captured during collection
-        mapping = await map_retention_to_scenes(
-            session, platform="youtube", content_ref=YT_LONG
+            .scalars()
+            .all()
         )
+        assert len(points) == 10  # curve captured during collection
+        mapping = await map_retention_to_scenes(session, platform="youtube", content_ref=YT_LONG)
         assert mapping["status"] == "ok"
         assert len(mapping["scenes"]) == 2
         assert mapping["biggest_drop_pct"] > 0
@@ -284,13 +281,14 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
                 extra={"video_description": "#synthetic #facts"},
             ),
         ]
-        captured = await capture_features(
-            session, platform="youtube", contents=contents
-        )
+        captured = await capture_features(session, platform="youtube", contents=contents)
         assert captured >= 10
         patterns = await compute_patterns(
-            session, platform="youtube", metric_key="views",
-            settings=settings, min_sample=1,
+            session,
+            platform="youtube",
+            metric_key="views",
+            settings=settings,
+            min_sample=1,
         )
         assert patterns
         assert all(p.association_only for p in patterns)
@@ -364,7 +362,11 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         assert patch and patch["requires_approval"] and patch["reversible"]
         approvals = await approvals_for(session, learning.id)
         assert [a.action for a in approvals] == [
-            "create_version", "propose", "start_review", "approve", "activate"
+            "create_version",
+            "propose",
+            "start_review",
+            "approve",
+            "activate",
         ]
 
     # ── STEP 14: strategy recommendations without guarantees ────────────
@@ -374,9 +376,7 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
             generate_recommendations,
         )
 
-        recommendations = await generate_recommendations(
-            session, min_abs_delta=0.0
-        )
+        recommendations = await generate_recommendations(session, min_abs_delta=0.0)
         for rec in recommendations:
             assert rec.measurement_plan.get("no_guarantee")
             assert rec.risks
@@ -392,9 +392,7 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
             validate_report_sections,
         )
 
-        report = await generate_report(
-            session, settings=settings, window_label="7d"
-        )
+        report = await generate_report(session, settings=settings, window_label="7d")
         assert validate_report_sections(report) is True
         assert [s["key"] for s in report.sections] == SECTION_KEYS
         assert len(report.sections) == 8
@@ -425,9 +423,7 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         assert len(first_fire) == 1
         second_fire = await evaluate_alerts(session, settings=settings)
         assert second_fire == []  # cooldown active
-        history = (
-            await session.execute(select(AnalyticsAlertHistory))
-        ).scalars().all()
+        history = (await session.execute(select(AnalyticsAlertHistory))).scalars().all()
         assert len(history) == 1  # dedupe: no duplicates
         digest = await build_digest(session, since_hours=24)
         assert len(digest["alerts"]) == 1
@@ -467,9 +463,7 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         assert "synthetic-token-" not in lowered
 
     # experiment read-back includes statistical results
-    response = await client.get(
-        "/api/v1/analytics/experiments", headers=admin_headers
-    )
+    response = await client.get("/api/v1/analytics/experiments", headers=admin_headers)
     experiments = response.json()["data"]["items"]
     e2e_exp = next(e for e in experiments if e["name"].startswith("E2E"))
     response = await client.get(
@@ -482,13 +476,9 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
     assert detail["approval_actor"] == "e2e-reviewer"
 
     # report read-back: 8 valid sections
-    response = await client.get(
-        "/api/v1/analytics/reports", headers=admin_headers
-    )
+    response = await client.get("/api/v1/analytics/reports", headers=admin_headers)
     report_id = response.json()["data"]["items"][0]["id"]
-    response = await client.get(
-        f"/api/v1/analytics/reports/{report_id}", headers=admin_headers
-    )
+    response = await client.get(f"/api/v1/analytics/reports/{report_id}", headers=admin_headers)
     assert response.json()["data"]["sections_valid"] is True
 
     # workflow re-run (all nine nodes) still healthy on this dataset
@@ -516,12 +506,7 @@ async def test_phase10_e2e_17_steps(app: Any, client: Any,
         assert len(state["stage_log"]) == 9
 
     # sync runs visible through the API with synthetic provenance intact
-    response = await client.get(
-        "/api/v1/analytics/sync/runs", headers=admin_headers
-    )
+    response = await client.get("/api/v1/analytics/sync/runs", headers=admin_headers)
     api_runs = response.json()["data"]["items"]
-    assert {r["platform"] for r in api_runs} >= {
-        "youtube", "instagram", "tiktok"
-    }
-    assert all(r["status"] in ("succeeded", "partial", "failed")
-               for r in api_runs)
+    assert {r["platform"] for r in api_runs} >= {"youtube", "instagram", "tiktok"}
+    assert all(r["status"] in ("succeeded", "partial", "failed") for r in api_runs)

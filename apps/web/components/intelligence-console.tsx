@@ -33,6 +33,7 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
+  TrendingUp,
   Users,
   X,
 } from "lucide-react";
@@ -72,6 +73,7 @@ import AudioProductionStudio from "@/components/audio-production-studio";
 import ResearchStudio from "@/components/research-studio";
 import ScriptStudio from "@/components/script-studio";
 import PublishingStudio from "@/components/publishing-studio";
+import GrowthIntelligenceStudio from "@/components/growth-intelligence-studio";
 import ShortFormStudio from "@/components/short-form-studio";
 import VideoEditingStudio from "@/components/video-editing-studio";
 import VisualProductionStudio from "@/components/visual-production-studio";
@@ -103,6 +105,7 @@ const navigation = [
   { section: "video", name: "Video Editing Studio", icon: Play },
   { section: "shorts", name: "Short-Form Studio", icon: Scissors },
   { section: "publishing", name: "Publishing Studio", icon: Send },
+  { section: "growth", name: "Growth Intelligence Studio", icon: TrendingUp },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -152,6 +155,11 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
     title: "Short-Form Production Studio",
     description:
       "Discover, script, adapt, render, and review vertical cuts of completed documentaries — publishing stays out of scope.",
+  },
+  growth: {
+    title: "Growth Intelligence Studio",
+    description:
+      "Analyse platform performance with governed metrics, baselines, evidence-backed diagnostics, approval-gated experiments and reversible learnings — unavailable data is shown honestly, never as zero.",
   },
   publishing: {
     title: "Publishing & Distribution Studio",
@@ -1649,6 +1657,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "video" ? <VideoEditingStudio /> : null}
       {currentSection === "shorts" ? <ShortFormStudio /> : null}
       {currentSection === "publishing" ? <PublishingStudio /> : null}
+      {currentSection === "growth" ? <GrowthIntelligenceStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

@@ -29,12 +29,12 @@ def _utcnow() -> datetime:
 
 # Metric governance categories (Phase 10 spec):
 METRIC_CATEGORIES = (
-    "observed",        # direct counter from the platform API
-    "estimate",        # platform-labelled estimate (e.g. IG reach)
-    "derived",         # computed by NEURO from other metrics (formula stored)
-    "statistical",     # baseline/CI/p-value style outputs
-    "ai_assessment",   # qualitative judgement produced by an agent
-    "unavailable",     # metric exists in our model but the platform cannot supply it
+    "observed",  # direct counter from the platform API
+    "estimate",  # platform-labelled estimate (e.g. IG reach)
+    "derived",  # computed by NEURO from other metrics (formula stored)
+    "statistical",  # baseline/CI/p-value style outputs
+    "ai_assessment",  # qualitative judgement produced by an agent
+    "unavailable",  # metric exists in our model but the platform cannot supply it
 )
 
 AVAILABILITY_STATES = ("available", "limited", "unavailable", "deprecated")
@@ -101,9 +101,7 @@ class AnalyticsPlatformCapability(Base):
     constraints: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     checked_at: Mapped[datetime] = mapped_column(default=_utcnow)
 
-    __table_args__ = (
-        Index("ux_analytics_capability", "platform", "capability_key", unique=True),
-    )
+    __table_args__ = (Index("ux_analytics_capability", "platform", "capability_key", unique=True),)
 
 
 class AnalyticsRawObservation(Base):
@@ -129,9 +127,7 @@ class AnalyticsRawObservation(Base):
     payload_hash: Mapped[str] = mapped_column(String(64), default="")
     provenance: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
-    __table_args__ = (
-        Index("ix_analytics_raw_lookup", "platform", "metric_key", "content_ref"),
-    )
+    __table_args__ = (Index("ix_analytics_raw_lookup", "platform", "metric_key", "content_ref"),)
 
 
 class AnalyticsNormalisedObservation(Base):

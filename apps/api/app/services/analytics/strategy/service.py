@@ -15,9 +15,7 @@ from app.models.analytics import AnalyticsDiagnostic, AnalyticsRecommendation, _
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-NO_GUARANTEE = (
-    "No outcome is guaranteed; the plan measures whether the change helps."
-)
+NO_GUARANTEE = "No outcome is guaranteed; the plan measures whether the change helps."
 
 _TEMPLATES: dict[str, dict[str, str]] = {
     "views_below": {
@@ -38,10 +36,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
             "baseline and replicate the *conditions* (topic + timing), not "
             "the exact packaging."
         ),
-        "risks": (
-            "One-off spikes may not repeat; treating an outlier as a "
-            "pattern wastes effort."
-        ),
+        "risks": ("One-off spikes may not repeat; treating an outlier as a pattern wastes effort."),
     },
     "engagement_below": {
         "objective": "Strengthen audience interaction",
@@ -95,22 +90,28 @@ async def generate_recommendations(
     """Create recommendations from recent significant diagnostics (idempotent
     per target+metric while one is still open)."""
     diagnostics = (
-        await session.execute(
-            select(AnalyticsDiagnostic)
-            .order_by(AnalyticsDiagnostic.created_at.desc())
-            .limit(200)
-        )
-    ).scalars().all()
-    existing = (
-        await session.execute(
-            select(AnalyticsRecommendation).where(
-                AnalyticsRecommendation.status.in_(("proposed", "accepted"))
+        (
+            await session.execute(
+                select(AnalyticsDiagnostic)
+                .order_by(AnalyticsDiagnostic.created_at.desc())
+                .limit(200)
             )
         )
-    ).scalars().all()
-    open_keys = {
-        (r.platform, _target_of(r), r.objective) for r in existing
-    }
+        .scalars()
+        .all()
+    )
+    existing = (
+        (
+            await session.execute(
+                select(AnalyticsRecommendation).where(
+                    AnalyticsRecommendation.status.in_(("proposed", "accepted"))
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    open_keys = {(r.platform, _target_of(r), r.objective) for r in existing}
 
     out: list[AnalyticsRecommendation] = []
     for diagnostic in diagnostics:
@@ -124,8 +125,7 @@ async def generate_recommendations(
         key = (diagnostic.platform, target, diagnostic.metric_key)
         if any(
             (platform, tgt, metric) == key
-            for platform, tgt, metric in
-            ((p, t, m) for p, t, m in open_keys)
+            for platform, tgt, metric in ((p, t, m) for p, t, m in open_keys)
         ) or any(
             r.platform == diagnostic.platform
             and r.recommendation.__contains__(target)
@@ -133,14 +133,8 @@ async def generate_recommendations(
             for r in existing
         ):
             continue
-        _, template = _template_for(
-            diagnostic.classification, diagnostic.metric_key
-        )
-        delta_text = (
-            f"{diagnostic.delta_pct:+.1f}%"
-            if diagnostic.delta_pct is not None
-            else "n/a"
-        )
+        _, template = _template_for(diagnostic.classification, diagnostic.metric_key)
+        delta_text = f"{diagnostic.delta_pct:+.1f}%" if diagnostic.delta_pct is not None else "n/a"
         text = template["recommendation"].format(
             target=target,
             metric=diagnostic.metric_key,
@@ -163,9 +157,7 @@ async def generate_recommendations(
                 }
             ],
             risks=template["risks"],
-            confidence=round(
-                min(max(diagnostic.confidence, 0.1), 0.9), 2
-            ),
+            confidence=round(min(max(diagnostic.confidence, 0.1), 0.9), 2),
             measurement_plan={
                 "metric": diagnostic.metric_key,
                 "baseline_median": diagnostic.baseline_median,
@@ -202,9 +194,7 @@ def decide(
     if not actor.strip():
         raise ValueError("decision requires a named actor")
     if recommendation.status != "proposed":
-        raise ValueError(
-            f"recommendation already decided: {recommendation.status}"
-        )
+        raise ValueError(f"recommendation already decided: {recommendation.status}")
     recommendation.status = action
     recommendation.decided_at = _utcnow()
     recommendation.decided_by = actor

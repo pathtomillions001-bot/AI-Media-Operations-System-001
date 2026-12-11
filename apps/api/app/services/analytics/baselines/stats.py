@@ -115,28 +115,28 @@ def two_proportion_z_test(
     return {"z": z, "p_value": p_value}
 
 
-def mean_difference_test(
-    sample_a: list[float], sample_b: list[float]
-) -> dict[str, float | None]:
+def mean_difference_test(sample_a: list[float], sample_b: list[float]) -> dict[str, float | None]:
     """Welch-style difference of means with normal-approximation p-value.
 
     Documented approximation: uses sample std devs and the normal quantile
     rather than the t distribution (deterministic, no scipy dependency).
     """
     if len(sample_a) < 2 or len(sample_b) < 2:
-        return {"mean_a": mean(sample_a), "mean_b": mean(sample_b),
-                "difference": None, "p_value": None}
+        return {
+            "mean_a": mean(sample_a),
+            "mean_b": mean(sample_b),
+            "difference": None,
+            "p_value": None,
+        }
     m_a, m_b = fmean(sample_a), fmean(sample_b)
     var_a = stdev(sample_a) ** 2 / len(sample_a)
     var_b = stdev(sample_b) ** 2 / len(sample_b)
     se = math.sqrt(var_a + var_b)
     if se == 0:
-        return {"mean_a": m_a, "mean_b": m_b, "difference": m_a - m_b,
-                "p_value": 1.0}
+        return {"mean_a": m_a, "mean_b": m_b, "difference": m_a - m_b, "p_value": 1.0}
     z = (m_a - m_b) / se
     p_value = math.erfc(abs(z) / math.sqrt(2))
-    return {"mean_a": m_a, "mean_b": m_b, "difference": m_a - m_b,
-            "z": z, "p_value": p_value}
+    return {"mean_a": m_a, "mean_b": m_b, "difference": m_a - m_b, "z": z, "p_value": p_value}
 
 
 def pearson_correlation(xs: list[float], ys: list[float]) -> float | None:

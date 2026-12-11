@@ -50,9 +50,7 @@ def classify_delta(delta_pct: float | None) -> str:
     return "within_baseline_range"
 
 
-def confidence_for(
-    *, observation_count: int, baseline_sample: int, min_sample: int
-) -> float:
+def confidence_for(*, observation_count: int, baseline_sample: int, min_sample: int) -> float:
     """0.1..0.9 deterministic confidence from evidence volume."""
     if baseline_sample < min_sample or observation_count < 1:
         return 0.1
@@ -140,10 +138,7 @@ _TEMPLATES: dict[tuple[str, str], list[dict[str, Any]]] = {
     ("followers", "below"): [
         {
             "title": "Audience growth soft relative to norm",
-            "detail": (
-                "Follower/subscription movement is below the {scope} median "
-                "for {metric}."
-            ),
+            "detail": ("Follower/subscription movement is below the {scope} median for {metric}."),
             "alternatives": [
                 "Follower base already saturated for this niche",
                 "Platform-wide seasonal slowdown",
@@ -193,9 +188,7 @@ def build_hypotheses(
         ]
     direction = "above" if "above" in classification else "below"
     group = _template_group(metric_key, direction)
-    templates = _TEMPLATES.get((group, direction)) or _TEMPLATES.get(
-        ("views", direction), []
-    )
+    templates = _TEMPLATES.get((group, direction)) or _TEMPLATES.get(("views", direction), [])
     delta_text = f"{delta_pct:+.1f}%" if delta_pct is not None else "n/a"
     out: list[dict[str, Any]] = []
     for template in templates:
@@ -227,9 +220,7 @@ def build_hypotheses(
     return out
 
 
-async def _maybe_interpret(
-    settings: Settings, diagnostic: AnalyticsDiagnostic
-) -> None:
+async def _maybe_interpret(settings: Settings, diagnostic: AnalyticsDiagnostic) -> None:
     """Optional LLM restatement of computed numbers (never math).
 
     Uses the established ProviderRegistry/LLMRouter stack; any failure is
@@ -256,9 +247,7 @@ async def _maybe_interpret(
         from app.services.llm.retry import LLMRouter
 
         registry = build_provider_registry(settings)
-        router = LLMRouter(
-            registry=registry, max_retries=1, retry_backoff_seconds=0.5
-        )
+        router = LLMRouter(registry=registry, max_retries=1, retry_backoff_seconds=0.5)
         request = LLMRequest(
             messages=(LLMMessage(role="user", content=prompt),),
             purpose="analytics_interpretation",
@@ -303,18 +292,14 @@ async def latest_value(
         AnalyticsNormalisedObservation.metric_key == metric_key,
     )
     if content_ref:
-        stmt = stmt.where(
-            AnalyticsNormalisedObservation.content_ref == content_ref
-        )
+        stmt = stmt.where(AnalyticsNormalisedObservation.content_ref == content_ref)
     if account_ref:
-        stmt = stmt.where(
-            AnalyticsNormalisedObservation.account_ref == account_ref
-        )
+        stmt = stmt.where(AnalyticsNormalisedObservation.account_ref == account_ref)
     rows = (
-        await session.execute(stmt.order_by(
-            AnalyticsNormalisedObservation.created_at.desc()
-        ))
-    ).scalars().all()
+        (await session.execute(stmt.order_by(AnalyticsNormalisedObservation.created_at.desc())))
+        .scalars()
+        .all()
+    )
     if not rows:
         return None, 0
     # Latest non-null value (values are non-null by construction).
@@ -369,8 +354,9 @@ async def diagnose(
         min_sample=settings.analytics_min_sample_size,
     )
     scope = (
-        f"channel:{account_ref}" if account_ref and baseline
-        and baseline.scope == "channel" else f"platform:{platform}"
+        f"channel:{account_ref}"
+        if account_ref and baseline and baseline.scope == "channel"
+        else f"platform:{platform}"
     )
     hypotheses = build_hypotheses(
         metric_key=metric_key,
@@ -397,9 +383,7 @@ async def diagnose(
         }
     ]
     diagnostic = AnalyticsDiagnostic(
-        id=(
-            f"diag-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}"
-        ),
+        id=(f"diag-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}"),
         target_type=target_type,
         target_ref=target_ref,
         platform=platform,

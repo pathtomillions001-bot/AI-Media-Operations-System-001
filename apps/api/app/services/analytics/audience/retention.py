@@ -19,10 +19,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 async def _latest_version_id(session: AsyncSession) -> Any | None:
     version = (
-        await session.execute(
-            select(ScriptVersion).order_by(ScriptVersion.created_at.desc()).limit(1)
+        (
+            await session.execute(
+                select(ScriptVersion).order_by(ScriptVersion.created_at.desc()).limit(1)
+            )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     return version.id if version else None
 
 
@@ -34,12 +38,16 @@ async def scene_timeline(
     if vid is None:
         return []
     scenes = (
-        await session.execute(
-            select(ScriptScene)
-            .where(ScriptScene.version_id == vid)
-            .order_by(ScriptScene.order_index)
+        (
+            await session.execute(
+                select(ScriptScene)
+                .where(ScriptScene.version_id == vid)
+                .order_by(ScriptScene.order_index)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     total = sum(max(s.estimated_duration_seconds, 0) for s in scenes)
     if total <= 0:
         return []
@@ -81,15 +89,19 @@ async def map_retention_to_scenes(
     script version, too few points).
     """
     points = (
-        await session.execute(
-            select(AnalyticsRetentionPoint)
-            .where(
-                AnalyticsRetentionPoint.platform == platform,
-                AnalyticsRetentionPoint.content_ref == content_ref,
+        (
+            await session.execute(
+                select(AnalyticsRetentionPoint)
+                .where(
+                    AnalyticsRetentionPoint.platform == platform,
+                    AnalyticsRetentionPoint.content_ref == content_ref,
+                )
+                .order_by(AnalyticsRetentionPoint.collected_at.desc())
             )
-            .order_by(AnalyticsRetentionPoint.collected_at.desc())
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     # Keep only the newest capture (one curve).
     if not points:
         return {
@@ -127,27 +139,20 @@ async def map_retention_to_scenes(
     scene_rows: list[dict[str, Any]] = []
     for scene in timeline:
         lo, hi = scene["ratio_start"], scene["ratio_end"]
-        inside = [
-            p
-            for p in curve
-            if lo <= p.ratio <= hi
-            and p.audience_watch_ratio is not None
-        ]
+        inside = [p for p in curve if lo <= p.ratio <= hi and p.audience_watch_ratio is not None]
         if not inside:
             # Nearest point for edge scenes.
-            inside = [
-                min(
-                    curve,
-                    key=lambda p: abs(
-                        p.ratio - min(max((lo + hi) / 2, 0.0), 1.0)
-                    ),
-                )
-            ] if any(p.audience_watch_ratio is not None for p in curve) else []
-        ratios = [
-            p.audience_watch_ratio
-            for p in inside
-            if p.audience_watch_ratio is not None
-        ]
+            inside = (
+                [
+                    min(
+                        curve,
+                        key=lambda p: abs(p.ratio - min(max((lo + hi) / 2, 0.0), 1.0)),
+                    )
+                ]
+                if any(p.audience_watch_ratio is not None for p in curve)
+                else []
+            )
+        ratios = [p.audience_watch_ratio for p in inside if p.audience_watch_ratio is not None]
         rel = [
             p.relative_retention_performance
             for p in inside
@@ -157,23 +162,21 @@ async def map_retention_to_scenes(
         avg_rel = sum(rel) / len(rel) if rel else None
         first = ratios[0] if ratios else None
         last = ratios[-1] if ratios else None
-        drop = (
-            round((first - last) * 100.0, 2)
-            if first is not None and last is not None
-            else None
-        )
+        drop = round((first - last) * 100.0, 2) if first is not None and last is not None else None
         # Narration detail for the scene.
         narration: list[dict[str, Any]] = []
         if scene["narration_block_ids"]:
             blocks = (
-                await session.execute(
-                    select(NarrationBlock).where(
-                        NarrationBlock.id.in_(
-                            [b for b in scene["narration_block_ids"]]
+                (
+                    await session.execute(
+                        select(NarrationBlock).where(
+                            NarrationBlock.id.in_([b for b in scene["narration_block_ids"]])
                         )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             narration = [
                 {
                     "block_id": str(b.id),
@@ -186,35 +189,23 @@ async def map_retention_to_scenes(
             {
                 **scene,
                 "point_count": len(ratios),
-                "avg_watch_ratio": (
-                    round(avg_ratio, 4) if avg_ratio is not None else None
-                ),
-                "avg_relative_performance": (
-                    round(avg_rel, 4) if avg_rel is not None else None
-                ),
+                "avg_watch_ratio": (round(avg_ratio, 4) if avg_ratio is not None else None),
+                "avg_relative_performance": (round(avg_rel, 4) if avg_rel is not None else None),
                 "drop_within_scene_pct": drop,
                 "narration": narration,
             }
         )
 
     with_drop = [s for s in scene_rows if s["drop_within_scene_pct"] is not None]
-    biggest_drop = (
-        max(with_drop, key=lambda s: s["drop_within_scene_pct"])
-        if with_drop
-        else None
-    )
+    biggest_drop = max(with_drop, key=lambda s: s["drop_within_scene_pct"]) if with_drop else None
     return {
         "status": "ok",
         "platform": platform,
         "content_ref": content_ref,
         "curve_points": len(curve),
         "scenes": scene_rows,
-        "biggest_drop_scene_id": (
-            biggest_drop["scene_id"] if biggest_drop else None
-        ),
-        "biggest_drop_pct": (
-            biggest_drop["drop_within_scene_pct"] if biggest_drop else None
-        ),
+        "biggest_drop_scene_id": (biggest_drop["scene_id"] if biggest_drop else None),
+        "biggest_drop_pct": (biggest_drop["drop_within_scene_pct"] if biggest_drop else None),
         "note": (
             "Retention-to-scene mapping is arithmetic over scene durations; "
             "drop attribution is correlational, not causal."

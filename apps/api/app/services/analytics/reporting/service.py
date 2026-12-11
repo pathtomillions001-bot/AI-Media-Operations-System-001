@@ -51,87 +51,100 @@ async def generate_report(
 
     await seed_metric_definitions(session)
     now = datetime.now(UTC).replace(tzinfo=None)
-    days = {"24h": 1, "48h": 2, "7d": 7, "28d": 28, "90d": 90}.get(
-        window_label, 7
-    )
+    days = {"24h": 1, "48h": 2, "7d": 7, "28d": 28, "90d": 90}.get(window_label, 7)
     since = now - timedelta(days=days)
 
     # ── gather data ──────────────────────────────────────────────────────
     content_rows = (
-        await session.execute(
-            select(AnalyticsContentPerformance)
-            .where(AnalyticsContentPerformance.updated_at >= since)
+        (
+            await session.execute(
+                select(AnalyticsContentPerformance).where(
+                    AnalyticsContentPerformance.updated_at >= since
+                )
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     account_rows = (
-        await session.execute(
-            select(AnalyticsAccountPerformance).where(
-                AnalyticsAccountPerformance.updated_at >= since
+        (
+            await session.execute(
+                select(AnalyticsAccountPerformance).where(
+                    AnalyticsAccountPerformance.updated_at >= since
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     diagnostics = (
-        await session.execute(
-            select(AnalyticsDiagnostic)
-            .where(AnalyticsDiagnostic.created_at >= since)
-            .order_by(AnalyticsDiagnostic.created_at.desc())
-            .limit(50)
+        (
+            await session.execute(
+                select(AnalyticsDiagnostic)
+                .where(AnalyticsDiagnostic.created_at >= since)
+                .order_by(AnalyticsDiagnostic.created_at.desc())
+                .limit(50)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     retention_count = (
-        await session.execute(
-            select(AnalyticsRetentionPoint).where(
-                AnalyticsRetentionPoint.collected_at >= since
+        (
+            await session.execute(
+                select(AnalyticsRetentionPoint).where(AnalyticsRetentionPoint.collected_at >= since)
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     experiments = (
-        await session.execute(
-            select(AnalyticsExperiment).where(
-                AnalyticsExperiment.created_at >= since
+        (
+            await session.execute(
+                select(AnalyticsExperiment).where(AnalyticsExperiment.created_at >= since)
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     recommendations = (
-        await session.execute(
-            select(AnalyticsRecommendation).where(
-                AnalyticsRecommendation.created_at >= since
+        (
+            await session.execute(
+                select(AnalyticsRecommendation).where(AnalyticsRecommendation.created_at >= since)
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     learnings = (
-        await session.execute(
-            select(AnalyticsLearning).where(
-                AnalyticsLearning.updated_at >= since
+        (
+            await session.execute(
+                select(AnalyticsLearning).where(AnalyticsLearning.updated_at >= since)
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     quality = (
-        await session.execute(
-            select(AnalyticsDataQuality)
-            .where(AnalyticsDataQuality.raised_at >= since)
-            .order_by(AnalyticsDataQuality.raised_at.desc())
-            .limit(50)
+        (
+            await session.execute(
+                select(AnalyticsDataQuality)
+                .where(AnalyticsDataQuality.raised_at >= since)
+                .order_by(AnalyticsDataQuality.raised_at.desc())
+                .limit(50)
+            )
         )
-    ).scalars().all()
-    metric_defs = (
-        await session.execute(select(AnalyticsMetricDefinition))
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
+    metric_defs = (await session.execute(select(AnalyticsMetricDefinition))).scalars().all()
 
-    views_total = sum(
-        (row.views or 0.0) for row in content_rows if row.views is not None
-    )
+    views_total = sum((row.views or 0.0) for row in content_rows if row.views is not None)
     engagement_total = sum(
-        (row.engagement or 0.0)
-        for row in content_rows
-        if row.engagement is not None
+        (row.engagement or 0.0) for row in content_rows if row.engagement is not None
     )
-    below = [
-        d for d in diagnostics if "below" in d.classification
-    ]
-    above = [
-        d for d in diagnostics if "above" in d.classification
-    ]
+    below = [d for d in diagnostics if "below" in d.classification]
+    above = [d for d in diagnostics if "above" in d.classification]
 
     # ── eight sections ───────────────────────────────────────────────────
     sections = [
@@ -148,9 +161,7 @@ async def generate_report(
                 "recommendations_proposed": sum(
                     1 for r in recommendations if r.status == "proposed"
                 ),
-                "experiments_active": sum(
-                    1 for e in experiments if e.status == "running"
-                ),
+                "experiments_active": sum(1 for e in experiments if e.status == "running"),
                 "note": "Counts are descriptive; no growth is promised.",
             },
         ),
@@ -198,12 +209,8 @@ async def generate_report(
             "Audience & retention",
             {
                 "retention_points_captured": len(retention_count),
-                "mapped_content": sorted(
-                    {p.content_ref for p in retention_count}
-                ),
-                "platforms_with_curves": sorted(
-                    {p.platform for p in retention_count}
-                ),
+                "mapped_content": sorted({p.content_ref for p in retention_count}),
+                "platforms_with_curves": sorted({p.platform for p in retention_count}),
                 "platforms_without_curves": [
                     p
                     for p in ("youtube", "instagram", "tiktok")
@@ -264,15 +271,11 @@ async def generate_report(
                         "status": r.status,
                         "confidence": r.confidence,
                         "has_measurement_plan": bool(r.measurement_plan),
-                        "no_guarantee": bool(
-                            (r.measurement_plan or {}).get("no_guarantee")
-                        ),
+                        "no_guarantee": bool((r.measurement_plan or {}).get("no_guarantee")),
                     }
                     for r in recommendations[:15]
                 ],
-                "learnings_active": sum(
-                    1 for x in learnings if x.lifecycle_state == "active"
-                ),
+                "learnings_active": sum(1 for x in learnings if x.lifecycle_state == "active"),
                 "learnings_by_state": _count_by(learnings, "lifecycle_state"),
                 "reversible": True,
             },
@@ -318,9 +321,7 @@ async def generate_report(
         "metric_sources": {
             d.metric_key: {
                 "source_url": d.source_url,
-                "last_verified": (
-                    d.last_verified.isoformat() if d.last_verified else None
-                ),
+                "last_verified": (d.last_verified.isoformat() if d.last_verified else None),
                 "category": d.category,
                 "availability": d.availability,
             }

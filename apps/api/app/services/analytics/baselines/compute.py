@@ -67,13 +67,9 @@ async def compute_baselines(
         AnalyticsNormalisedObservation.normalisation_version == version,
     )
     if scope == "channel" and scope_value:
-        stmt = stmt.where(
-            AnalyticsNormalisedObservation.account_ref == scope_value
-        )
+        stmt = stmt.where(AnalyticsNormalisedObservation.account_ref == scope_value)
     if metric_keys:
-        stmt = stmt.where(
-            AnalyticsNormalisedObservation.metric_key.in_(metric_keys)
-        )
+        stmt = stmt.where(AnalyticsNormalisedObservation.metric_key.in_(metric_keys))
     rows = (await session.execute(stmt)).scalars().all()
 
     by_metric: dict[str, list[AnalyticsNormalisedObservation]] = {}
@@ -84,30 +80,31 @@ async def compute_baselines(
     for metric_key, observations in sorted(by_metric.items()):
         delay = delays.get(metric_key)
         cutoff = _maturity_cutoff(delay, age_hours)
-        mature = [
-            o
-            for o in observations
-            if o.window_end is None or o.window_end <= cutoff
-        ]
+        mature = [o for o in observations if o.window_end is None or o.window_end <= cutoff]
         values = [o.value for o in mature]
         summary = summarise_values(values)
         sample_size = len(values)
         min_met = sample_size >= min_sample
 
         existing = (
-            await session.execute(
-                select(AnalyticsBaseline).where(
-                    AnalyticsBaseline.scope == scope,
-                    AnalyticsBaseline.scope_value == scope_value,
-                    AnalyticsBaseline.platform == platform,
-                    AnalyticsBaseline.metric_key == metric_key,
-                    AnalyticsBaseline.window_label == window_label,
+            (
+                await session.execute(
+                    select(AnalyticsBaseline).where(
+                        AnalyticsBaseline.scope == scope,
+                        AnalyticsBaseline.scope_value == scope_value,
+                        AnalyticsBaseline.platform == platform,
+                        AnalyticsBaseline.metric_key == metric_key,
+                        AnalyticsBaseline.window_label == window_label,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         baseline = existing or AnalyticsBaseline(
-            id=f"base-{platform}-{scope}-{scope_value}-{metric_key}-{window_label}"
-            .replace(" ", "-")[:150],
+            id=f"base-{platform}-{scope}-{scope_value}-{metric_key}-{window_label}".replace(
+                " ", "-"
+            )[:150],
             scope=scope,
             scope_value=scope_value,
             platform=platform,
@@ -151,19 +148,24 @@ async def compute_scope_baseline(
     sample_size = len(values)
     min_met = sample_size >= min_sample
     existing = (
-        await session.execute(
-            select(AnalyticsBaseline).where(
-                AnalyticsBaseline.scope == scope,
-                AnalyticsBaseline.scope_value == scope_value,
-                AnalyticsBaseline.platform == platform,
-                AnalyticsBaseline.metric_key == metric_key,
-                AnalyticsBaseline.window_label == window_label,
+        (
+            await session.execute(
+                select(AnalyticsBaseline).where(
+                    AnalyticsBaseline.scope == scope,
+                    AnalyticsBaseline.scope_value == scope_value,
+                    AnalyticsBaseline.platform == platform,
+                    AnalyticsBaseline.metric_key == metric_key,
+                    AnalyticsBaseline.window_label == window_label,
+                )
             )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     baseline = existing or AnalyticsBaseline(
-        id=f"base-{platform}-{scope}-{scope_value}-{metric_key}-{window_label}"
-        .replace(" ", "-")[:150],
+        id=f"base-{platform}-{scope}-{scope_value}-{metric_key}-{window_label}".replace(" ", "-")[
+            :150
+        ],
         scope=scope,
         scope_value=scope_value,
         platform=platform,
@@ -204,16 +206,20 @@ async def best_baseline_for(
         if scope == "channel" and not value:
             continue
         row = (
-            await session.execute(
-                select(AnalyticsBaseline).where(
-                    AnalyticsBaseline.scope == scope,
-                    AnalyticsBaseline.scope_value == value,
-                    AnalyticsBaseline.platform == platform,
-                    AnalyticsBaseline.metric_key == metric_key,
-                    AnalyticsBaseline.window_label == window_label,
+            (
+                await session.execute(
+                    select(AnalyticsBaseline).where(
+                        AnalyticsBaseline.scope == scope,
+                        AnalyticsBaseline.scope_value == value,
+                        AnalyticsBaseline.platform == platform,
+                        AnalyticsBaseline.metric_key == metric_key,
+                        AnalyticsBaseline.window_label == window_label,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if row is not None and row.min_sample_met and row.median is not None:
             return row
     return None

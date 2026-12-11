@@ -194,20 +194,21 @@ async def normalise_samples(
 
         # Upsert on the dedupe key (idempotent syncs).
         existing = (
-            await session.execute(
-                select(AnalyticsNormalisedObservation).where(
-                    AnalyticsNormalisedObservation.platform == plat,
-                    AnalyticsNormalisedObservation.account_ref
-                    == (sample.account_ref or ""),
-                    AnalyticsNormalisedObservation.content_ref
-                    == (sample.content_ref or ""),
-                    AnalyticsNormalisedObservation.metric_key == sample.metric_key,
-                    AnalyticsNormalisedObservation.window_start
-                    == sample.window_start,
-                    AnalyticsNormalisedObservation.normalisation_version == version,
+            (
+                await session.execute(
+                    select(AnalyticsNormalisedObservation).where(
+                        AnalyticsNormalisedObservation.platform == plat,
+                        AnalyticsNormalisedObservation.account_ref == (sample.account_ref or ""),
+                        AnalyticsNormalisedObservation.content_ref == (sample.content_ref or ""),
+                        AnalyticsNormalisedObservation.metric_key == sample.metric_key,
+                        AnalyticsNormalisedObservation.window_start == sample.window_start,
+                        AnalyticsNormalisedObservation.normalisation_version == version,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if existing is not None:
             existing.value = sample.value
             existing.quality = quality
@@ -231,9 +232,7 @@ async def normalise_samples(
                 normalisation_version=version,
                 quality=quality,
                 warnings=warnings,
-                comparability_group=COMPARABILITY_GROUPS.get(
-                    sample.metric_key, sample.metric_key
-                ),
+                comparability_group=COMPARABILITY_GROUPS.get(sample.metric_key, sample.metric_key),
                 created_at=now,
             )
         )
@@ -253,9 +252,11 @@ def _platform_from_sample(sample: MetricSample) -> str:
         return "tiktok"
     provider = sample.provenance.get("provider")
     if isinstance(provider, str) and provider.startswith(("youtube", "instagram", "tiktok")):
-        return {"youtube_analytics_v2": "youtube",
-                "instagram_insights": "instagram",
-                "tiktok_display": "tiktok"}.get(provider, "all")
+        return {
+            "youtube_analytics_v2": "youtube",
+            "instagram_insights": "instagram",
+            "tiktok_display": "tiktok",
+        }.get(provider, "all")
     return "all"
 
 

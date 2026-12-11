@@ -41,32 +41,32 @@ async def test_live_youtube_sync_read_only(app: Any) -> None:
         if run.status == "failed":
             assert run.error_summary
             errors = (
-                await session.execute(
-                    select(AnalyticsSyncRun).where(
-                        AnalyticsSyncRun.id == run.id
+                (
+                    await session.execute(
+                        select(AnalyticsSyncRun).where(AnalyticsSyncRun.id == run.id)
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             assert errors, "failed run must persist its row"
             return
         assert run.items_collected > 0
         raw = (
-            await session.execute(
-                select(AnalyticsRawObservation).where(
-                    AnalyticsRawObservation.sync_run_id == run.id
+            (
+                await session.execute(
+                    select(AnalyticsRawObservation).where(
+                        AnalyticsRawObservation.sync_run_id == run.id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         # live rows are labelled distinctly from synthetic fixtures
-        assert all(
-            r.provenance.get("dataset") != "synthetic_phase10_test_fixture"
-            for r in raw
-        )
+        assert all(r.provenance.get("dataset") != "synthetic_phase10_test_fixture" for r in raw)
         # live rows never carry the synthetic fixture label
-        assert all(
-            r.provenance.get("dataset") != "synthetic_phase10_test_fixture"
-            for r in raw
-        )
+        assert all(r.provenance.get("dataset") != "synthetic_phase10_test_fixture" for r in raw)
 
 
 async def test_live_registry_matches_official_docs(app: Any) -> None:
@@ -78,11 +78,15 @@ async def test_live_registry_matches_official_docs(app: Any) -> None:
     async with app.state.database.session_factory() as session:
         await seed_metric_definitions(session)
         yt = (
-            await session.execute(
-                select(AnalyticsMetricDefinition).where(
-                    AnalyticsMetricDefinition.metric_key == "yt_views"
+            (
+                await session.execute(
+                    select(AnalyticsMetricDefinition).where(
+                        AnalyticsMetricDefinition.metric_key == "yt_views"
+                    )
                 )
             )
-        ).scalars().one()
+            .scalars()
+            .one()
+        )
         assert yt.source_url.startswith("https://developers.google.com/")
         assert yt.last_verified is not None

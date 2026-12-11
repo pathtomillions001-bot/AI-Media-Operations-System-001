@@ -19,7 +19,8 @@ A responsible AI documentary research and operations system focused on history, 
 - Separate long-running intelligence, audio, and video render workers; migrations managed by Alembic.
 - Docker Compose development stack and Railway service configurations for the web, API, and worker, alongside Railway PostgreSQL/Redis services.
 
-**Not included:** automated certification of historical truth or growth/engagement analytics (Phase 10 scope). Publishing exists from Phase 9 onward, but only through official platform APIs, only after explicit human approval, and only with configured credentials — the test suite never posts to a real platform. Vertical (TikTok/Reels) reframing exists in Phase 8 as local production; Phase 9 uploads it only when a human approves a publication. Phase 2 scores/proposals, Phase 3 readiness gates, and Phase 4 integrity checks are decision support and process controls—not verified truth or platform-wide audience estimates. Phase 4 produces writing drafts only; human editors must review sources, claims, rights, and qualifications.
+- Phase 10 Growth Intelligence & Performance Analytics: research-backed metric catalogs for YouTube Analytics v2 / Instagram Insights (v26.0) / TikTok Display API (39 metrics + 10 capabilities with source URLs and verification dates; TikTok Research API forbidden and never requested), bounded sync collection with missing≠zero normalisation and data-quality records, windowed aggregation (24h–lifetime), baseline computation with min-sample maturity gates, retention curve → script-scene mapping, creative feature extraction with association-only patterns, experiment lifecycle with human approval gates, evidence-backed strategy recommendations with explicit no-guarantee, an append-only learning lifecycle with approval-gated cross-phase patches, 8-section reports with provenance, and threshold alerts with cooldowns/dedupes/digests — surfaced in an eleven-screen Growth Intelligence Studio wired into the console; correlations are labelled association-only and no outcome is guaranteed.
+**Not included:** automated certification of historical truth. Phase 10 analytics measure what official platform APIs report — they never fabricate metrics, never treat missing data as zero, and never claim causal growth guarantees. Publishing exists from Phase 9 onward, but only through official platform APIs, only after explicit human approval, and only with configured credentials — the test suite never posts to a real platform. Vertical (TikTok/Reels) reframing exists in Phase 8 as local production; Phase 9 uploads it only when a human approves a publication. Phase 2 scores/proposals, Phase 3 readiness gates, and Phase 4 integrity checks are decision support and process controls—not verified truth or platform-wide audience estimates. Phase 4 produces writing drafts only; human editors must review sources, claims, rights, and qualifications.
 
 ## Railway-first deployment
 
@@ -58,6 +59,7 @@ apps/
     app/video/           # Phase 7 timeline model, FFmpeg processing, agents, worker, storage
     app/shorts/          # Phase 8 short-form agents, vertical rendering, QA, worker
     app/services/publishing/  # Phase 9 publishing agents, providers, OAuth, worker
+    app/services/analytics/   # Phase 10 metrics, providers, baselines, diagnostics, experiments, reports
     app/services/        # activity, readiness and LLM provider routing
     alembic/             # authoritative versioned schema migrations
     tests/               # pytest suite with mocked providers and SQLite test DB
@@ -153,5 +155,6 @@ The suite uses deterministic mocks, SQLite, and fake Redis where appropriate. It
 - [Phase 7 video editing implementation](docs/PHASE_7_IMPLEMENTATION.md)
 - [Phase 8 short-form production implementation](docs/PHASE_8_IMPLEMENTATION.md)
 - [Phase 9 publishing & distribution implementation](docs/PHASE_9_IMPLEMENTATION.md)
+- [Phase 10 growth intelligence & analytics implementation](docs/PHASE_10_IMPLEMENTATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)

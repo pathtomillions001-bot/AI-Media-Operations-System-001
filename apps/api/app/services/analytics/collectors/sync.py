@@ -129,14 +129,14 @@ class AnalyticsCollector:
         manager = AccountService(self._settings, self._session)
         from app.models.publishing import PublishingAccount
 
-        stmt = select(PublishingAccount).where(
-            PublishingAccount.platform == platform
-        )
+        stmt = select(PublishingAccount).where(PublishingAccount.platform == platform)
         if account_ref:
             stmt = stmt.where(PublishingAccount.id == account_ref)
         account = (
-            await self._session.execute(stmt.order_by(PublishingAccount.created_at))
-        ).scalars().first()
+            (await self._session.execute(stmt.order_by(PublishingAccount.created_at)))
+            .scalars()
+            .first()
+        )
         if account is None:
             raise AnalyticsError(
                 f"no connected {platform} account",
@@ -211,9 +211,7 @@ class AnalyticsCollector:
                 samples.extend(account_samples)
             except AnalyticsError as exc:
                 if exc.error_class == "unsupported":
-                    warnings.append(
-                        {"stage": "account_metrics", "detail": exc.message}
-                    )
+                    warnings.append({"stage": "account_metrics", "detail": exc.message})
                 else:
                     raise
 
@@ -225,10 +223,7 @@ class AnalyticsCollector:
                     points = await provider.fetch_retention(token, info)
                 except AnalyticsError as exc:
                     if exc.error_class == "unsupported":
-                        if not any(
-                            w.get("detail", "").startswith("retention")
-                            for w in warnings
-                        ):
+                        if not any(w.get("detail", "").startswith("retention") for w in warnings):
                             warnings.append(
                                 {
                                     "stage": "retention",
@@ -262,9 +257,7 @@ class AnalyticsCollector:
                 settings=settings,
                 sync_run_id=run.id,
             )
-            run.warnings = warnings + [
-                {"stage": "retention_points", "count": retention_count}
-            ]
+            run.warnings = warnings + [{"stage": "retention_points", "count": retention_count}]
             run.status = "partial" if warnings else "succeeded"
             run.finished_at = _utcnow()
             await self._session.commit()
@@ -300,10 +293,7 @@ class AnalyticsCollector:
             wanted = set(content_refs)
             listed = [c for c in listed if c.content_ref in wanted]
             have = {c.content_ref for c in listed}
-            listed.extend(
-                ContentInfo(content_ref=ref)
-                for ref in sorted(wanted - have)
-            )
+            listed.extend(ContentInfo(content_ref=ref) for ref in sorted(wanted - have))
         return listed[:limit]
 
     async def _persist_raw(
@@ -352,15 +342,19 @@ class AnalyticsCollector:
         now = _utcnow()
         for point in points:
             existing = (
-                await self._session.execute(
-                    select(AnalyticsRetentionPoint).where(
-                        AnalyticsRetentionPoint.platform == platform,
-                        AnalyticsRetentionPoint.content_ref == info.content_ref,
-                        AnalyticsRetentionPoint.ratio == point.ratio,
-                        AnalyticsRetentionPoint.collected_at == now,
+                (
+                    await self._session.execute(
+                        select(AnalyticsRetentionPoint).where(
+                            AnalyticsRetentionPoint.platform == platform,
+                            AnalyticsRetentionPoint.content_ref == info.content_ref,
+                            AnalyticsRetentionPoint.ratio == point.ratio,
+                            AnalyticsRetentionPoint.collected_at == now,
+                        )
                     )
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             if existing is not None:
                 continue
             self._session.add(
@@ -374,9 +368,7 @@ class AnalyticsCollector:
                     ratio=point.ratio,
                     segment_index=point.segment_index,
                     audience_watch_ratio=point.audience_watch_ratio,
-                    relative_retention_performance=(
-                        point.relative_retention_performance
-                    ),
+                    relative_retention_performance=(point.relative_retention_performance),
                     started_watching=point.started_watching,
                     stopped_watching=point.stopped_watching,
                     total_segment_impressions=point.total_segment_impressions,
@@ -398,9 +390,7 @@ class AnalyticsCollector:
     ) -> None:
         self._session.add(
             AnalyticsDataQuality(
-                id=(
-                    f"dq-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}"
-                ),
+                id=(f"dq-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}"),
                 scope_type=scope_type,
                 scope_ref=scope_ref,
                 issue_type=issue_type,

@@ -91,37 +91,27 @@ class TikTokDisplayProvider:
 
             raise classify_exception(exc, endpoint=url) from exc
         if result.status_code >= 400:
-            raise classify_http_status(
-                result.status_code, endpoint=url, body=result.body
-            )
+            raise classify_http_status(result.status_code, endpoint=url, body=result.body)
         payload = result.json() or {}
         if not isinstance(payload, dict):
-            raise AnalyticsUnsupportedError(
-                "unexpected TikTok payload", endpoint=url
-            )
+            raise AnalyticsUnsupportedError("unexpected TikTok payload", endpoint=url)
         error = payload.get("error")
         if isinstance(error, dict) and error.get("code") not in (None, "ok", 0):
             code = str(error.get("code", ""))
             message = str(error.get("message", ""))
             if code in ("scope_not_granted", "access_token_invalid", "oauth_error"):
                 raise classify_http_status(401, endpoint=url, body=message or code)
-            raise AnalyticsUnsupportedError(
-                f"TikTok error {code}: {message}", endpoint=url
-            )
+            raise AnalyticsUnsupportedError(f"TikTok error {code}: {message}", endpoint=url)
         return payload
 
-    async def list_content(
-        self, token: str, *, limit: int = 100
-    ) -> list[ContentInfo]:
+    async def list_content(self, token: str, *, limit: int = 100) -> list[ContentInfo]:
         out: list[ContentInfo] = []
         cursor: int | None = None
         while len(out) < limit:
             body: dict[str, Any] = {"max_count": min(20, limit - len(out))}
             if cursor is not None:
                 body["cursor"] = cursor
-            payload = await self._post(
-                token, LIST_URL, body, ",".join(QUERY_FIELDS)
-            )
+            payload = await self._post(token, LIST_URL, body, ",".join(QUERY_FIELDS))
             data = payload.get("data") or {}
             videos = data.get("videos") or []
             for video in videos:
@@ -130,9 +120,7 @@ class TikTokDisplayProvider:
                 created = video.get("create_time")
                 published: datetime | None = None
                 if isinstance(created, (int, float)):
-                    published = datetime.fromtimestamp(
-                        int(created), tz=UTC
-                    ).replace(tzinfo=None)
+                    published = datetime.fromtimestamp(int(created), tz=UTC).replace(tzinfo=None)
                 out.append(
                     ContentInfo(
                         content_ref=str(video["id"]),
@@ -144,9 +132,7 @@ class TikTokDisplayProvider:
                             else None
                         ),
                         extra={
-                            "video_description": str(
-                                video.get("video_description") or ""
-                            )[:300]
+                            "video_description": str(video.get("video_description") or "")[:300]
                         },
                     )
                 )
@@ -158,9 +144,7 @@ class TikTokDisplayProvider:
             cursor = int(next_cursor)
         return out
 
-    async def _query_batch(
-        self, token: str, video_ids: list[str]
-    ) -> list[dict[str, Any]]:
+    async def _query_batch(self, token: str, video_ids: list[str]) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for i in range(0, len(video_ids), 20):  # API max 20 ids/request
             batch = video_ids[i : i + 20]
@@ -184,9 +168,7 @@ class TikTokDisplayProvider:
         window_end: datetime | None,
     ) -> list[MetricSample]:
         samples: list[MetricSample] = []
-        videos = await self._query_batch(
-            token, [c.content_ref for c in content]
-        )
+        videos = await self._query_batch(token, [c.content_ref for c in content])
         returned_ids = {str(v.get("id")) for v in videos}
         for info in content:
             if info.content_ref not in returned_ids:
@@ -227,9 +209,7 @@ class TikTokDisplayProvider:
                         window_start=window_start,
                         window_end=window_end,
                         source_endpoint=QUERY_URL,
-                        unavailable_reason=(
-                            None if value is not None else "field_absent"
-                        ),
+                        unavailable_reason=(None if value is not None else "field_absent"),
                         provenance={
                             "provider": "tiktok_display",
                             "api_field": field_name,
@@ -292,11 +272,8 @@ class TikTokDisplayProvider:
             )
         return out
 
-    async def fetch_retention(
-        self, token: str, content: ContentInfo
-    ) -> list[RetentionSample]:
+    async def fetch_retention(self, token: str, content: ContentInfo) -> list[RetentionSample]:
         raise AnalyticsUnsupportedError(
-            "tiktok display api exposes no audience retention curve "
-            "(research api forbidden)",
+            "tiktok display api exposes no audience retention curve (research api forbidden)",
             endpoint=QUERY_URL,
         )

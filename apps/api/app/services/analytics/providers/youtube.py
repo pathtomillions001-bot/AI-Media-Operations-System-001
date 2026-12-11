@@ -143,9 +143,7 @@ class YouTubeAnalyticsProvider:
         return [str(h.get("name", "")) for h in headers if isinstance(h, dict)]
 
     # ── protocol ─────────────────────────────────────────────────────────
-    async def list_content(
-        self, token: str, *, limit: int = 100
-    ) -> list[ContentInfo]:
+    async def list_content(self, token: str, *, limit: int = 100) -> list[ContentInfo]:
         """Enumerate videos seen in analytics (dimensions=video, sorted by views).
 
         Note: Analytics API returns videos with activity in the requested
@@ -181,12 +179,8 @@ class YouTubeAnalyticsProvider:
     ) -> list[MetricSample]:
         if not content:
             return []
-        start = (window_start.date().isoformat() if window_start else "2005-01-01")
-        end = (
-            window_end.date().isoformat()
-            if window_end
-            else datetime.now(UTC).date().isoformat()
-        )
+        start = window_start.date().isoformat() if window_start else "2005-01-01"
+        end = window_end.date().isoformat() if window_end else datetime.now(UTC).date().isoformat()
         # YouTube accepts up to 500 video ids in one filters value.
         samples: list[MetricSample] = []
         ids = [c.content_ref for c in content][:500]
@@ -239,11 +233,7 @@ class YouTubeAnalyticsProvider:
         window_end: datetime | None,
     ) -> list[MetricSample]:
         start = window_start.date().isoformat() if window_start else "2005-01-01"
-        end = (
-            window_end.date().isoformat()
-            if window_end
-            else datetime.now(UTC).date().isoformat()
-        )
+        end = window_end.date().isoformat() if window_end else datetime.now(UTC).date().isoformat()
         payload = await self._query(
             token,
             metrics="views,estimatedMinutesWatched,subscribersGained,subscribersLost",
@@ -287,15 +277,9 @@ class YouTubeAnalyticsProvider:
             )
         return out
 
-    async def fetch_retention(
-        self, token: str, content: ContentInfo
-    ) -> list[RetentionSample]:
+    async def fetch_retention(self, token: str, content: ContentInfo) -> list[RetentionSample]:
         end = datetime.now(UTC).date().isoformat()
-        start = (
-            content.published_at.date().isoformat()
-            if content.published_at
-            else "2005-01-01"
-        )
+        start = content.published_at.date().isoformat() if content.published_at else "2005-01-01"
         payload = await self._query(
             token,
             metrics=",".join(RETENTION_METRICS),
@@ -330,9 +314,7 @@ class YouTubeAnalyticsProvider:
                     ratio=ratio,
                     segment_index=order,
                     audience_watch_ratio=pick("audienceWatchRatio"),
-                    relative_retention_performance=pick(
-                        "relativeRetentionPerformance"
-                    ),
+                    relative_retention_performance=pick("relativeRetentionPerformance"),
                     started_watching=pick("startedWatching"),
                     stopped_watching=pick("stoppedWatching"),
                     total_segment_impressions=pick("totalSegmentImpressions"),
@@ -342,23 +324,18 @@ class YouTubeAnalyticsProvider:
 
     # ── capability probe (used by tests + /platforms) ────────────────────
     @staticmethod
-    def validate_metric_dimension_combo(
-        metrics: list[str], dimensions: list[str]
-    ) -> None:
+    def validate_metric_dimension_combo(metrics: list[str], dimensions: list[str]) -> None:
         """Client-side compatibility guard (subset of the API's rules)."""
         retention_dims = {"elapsedVideoTimeRatio"}
         if retention_dims.intersection(dimensions):
             bad = [m for m in metrics if m not in RETENTION_METRICS]
             if bad:
                 raise AnalyticsUnsupportedError(
-                    "metrics not supported on the retention report: "
-                    + ",".join(bad),
+                    "metrics not supported on the retention report: " + ",".join(bad),
                     endpoint=REPORTS_URL,
                 )
             if "video" not in dimensions and "elapsedVideoTimeRatio" in dimensions:
                 return
         overlap = set(metrics).intersection(RETENTION_METRICS) - set(metrics)
         if overlap:
-            raise AnalyticsUnsupportedError(
-                "unsupported metric combination", endpoint=REPORTS_URL
-            )
+            raise AnalyticsUnsupportedError("unsupported metric combination", endpoint=REPORTS_URL)

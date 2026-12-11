@@ -110,9 +110,7 @@ class FakeAnalyticsProvider:
             "tiktok": TT_CONTENT,
         }[self.platform]
 
-    async def list_content(
-        self, token: str, *, limit: int = 100
-    ) -> list[ContentInfo]:
+    async def list_content(self, token: str, *, limit: int = 100) -> list[ContentInfo]:
         self.calls.append("list_content")
         return list(self._content())[:limit]
 
@@ -130,9 +128,9 @@ class FakeAnalyticsProvider:
             ref = info.content_ref
             if self.platform == "youtube":
                 base: dict[str, float | None] = {
-                    "yt_views": 400.0 if ref == YT_LONG else (
-                        1200.0 if ref == YT_SHORT_1 else 900.0
-                    ),
+                    "yt_views": 400.0
+                    if ref == YT_LONG
+                    else (1200.0 if ref == YT_SHORT_1 else 900.0),
                     "yt_likes": 40.0,
                     "yt_comments": 8.0 if ref != YT_SHORT_2 else None,
                     "yt_shares": 4.0,
@@ -148,9 +146,7 @@ class FakeAnalyticsProvider:
                             value,
                             ref,
                             account_ref="synthetic-yt-channel",
-                            reason=(
-                                "synthetic_missing" if value is None else None
-                            ),
+                            reason=("synthetic_missing" if value is None else None),
                         )
                     )
             elif self.platform == "instagram":
@@ -165,7 +161,9 @@ class FakeAnalyticsProvider:
                 }.items():
                     out.append(
                         _sample(
-                            key, value, ref,
+                            key,
+                            value,
+                            ref,
                             account_ref="synthetic-ig-account",
                         )
                     )
@@ -179,7 +177,9 @@ class FakeAnalyticsProvider:
                 }.items():
                     out.append(
                         _sample(
-                            key, value, ref,
+                            key,
+                            value,
+                            ref,
                             account_ref="synthetic-tt-account",
                         )
                     )
@@ -195,26 +195,19 @@ class FakeAnalyticsProvider:
         self.calls.append("fetch_account_metrics")
         if self.platform == "youtube":
             return [
-                _sample("yt_views", 2500.0, None,
-                        account_ref="synthetic-yt-channel"),
-                _sample("yt_subscribers_gained", 12.0, None,
-                        account_ref="synthetic-yt-channel"),
+                _sample("yt_views", 2500.0, None, account_ref="synthetic-yt-channel"),
+                _sample("yt_subscribers_gained", 12.0, None, account_ref="synthetic-yt-channel"),
             ]
         if self.platform == "instagram":
             return [
-                _sample("ig_follower_count", 480.0, None,
-                        account_ref="synthetic-ig-account"),
-                _sample("ig_accounts_engaged", 210.0, None,
-                        account_ref="synthetic-ig-account"),
+                _sample("ig_follower_count", 480.0, None, account_ref="synthetic-ig-account"),
+                _sample("ig_accounts_engaged", 210.0, None, account_ref="synthetic-ig-account"),
             ]
         return [
-            _sample("tt_views", 1500.0, None,
-                    account_ref="synthetic-tt-account"),
+            _sample("tt_views", 1500.0, None, account_ref="synthetic-tt-account"),
         ]
 
-    async def fetch_retention(
-        self, token: str, content: ContentInfo
-    ) -> list[RetentionSample]:
+    async def fetch_retention(self, token: str, content: ContentInfo) -> list[RetentionSample]:
         self.calls.append("fetch_retention")
         if self.platform != "youtube" or content.content_ref != YT_LONG:
             from app.services.analytics.errors import AnalyticsUnsupportedError
@@ -231,9 +224,7 @@ class FakeAnalyticsProvider:
                     ratio=ratio,
                     segment_index=i,
                     audience_watch_ratio=round(0.95 - i * 0.065, 3),
-                    relative_retention_performance=round(
-                        0.62 - i * 0.035, 3
-                    ),
+                    relative_retention_performance=round(0.62 - i * 0.035, 3),
                     started_watching=100.0 - i * 8,
                     stopped_watching=10.0 + i * 6,
                     total_segment_impressions=400.0 - i * 25,

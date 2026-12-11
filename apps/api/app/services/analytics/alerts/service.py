@@ -65,9 +65,7 @@ def breaches(value: float, *, direction: str, threshold: float) -> bool:
     return value < threshold
 
 
-def cooldown_active(
-    config: AnalyticsAlertConfig, *, now: datetime | None = None
-) -> bool:
+def cooldown_active(config: AnalyticsAlertConfig, *, now: datetime | None = None) -> bool:
     if config.last_fired_at is None:
         return False
     current = now or datetime.now(UTC).replace(tzinfo=None)
@@ -90,12 +88,14 @@ async def evaluate_alerts(
 ) -> list[AnalyticsAlertHistory]:
     current = now or datetime.now(UTC).replace(tzinfo=None)
     configs = (
-        await session.execute(
-            select(AnalyticsAlertConfig).where(
-                AnalyticsAlertConfig.enabled.is_(True)
+        (
+            await session.execute(
+                select(AnalyticsAlertConfig).where(AnalyticsAlertConfig.enabled.is_(True))
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     fired: list[AnalyticsAlertHistory] = []
     for config in configs:
         if cooldown_active(config, now=current):
@@ -108,9 +108,7 @@ async def evaluate_alerts(
         )
         if value is None:
             continue  # missing ≠ zero: no alert on absent data
-        if not breaches(
-            value, direction=config.direction, threshold=config.threshold
-        ):
+        if not breaches(value, direction=config.direction, threshold=config.threshold):
             continue
         history = AnalyticsAlertConfig.__table__  # noqa: F841 — clarity anchor
         record = AnalyticsAlertHistory(
@@ -147,15 +145,17 @@ async def build_digest(
     current = now or datetime.now(UTC).replace(tzinfo=None)
     since = current - timedelta(hours=since_hours)
     history = (
-        await session.execute(
-            select(AnalyticsAlertHistory)
-            .where(AnalyticsAlertHistory.fired_at >= since)
-            .order_by(AnalyticsAlertHistory.fired_at.desc())
+        (
+            await session.execute(
+                select(AnalyticsAlertHistory)
+                .where(AnalyticsAlertHistory.fired_at >= since)
+                .order_by(AnalyticsAlertHistory.fired_at.desc())
+            )
         )
-    ).scalars().all()
-    configs = (
-        await session.execute(select(AnalyticsAlertConfig))
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
+    configs = (await session.execute(select(AnalyticsAlertConfig))).scalars().all()
     by_config = {c.id: c for c in configs}
     return {
         "generated_at": current.isoformat(),
@@ -164,9 +164,7 @@ async def build_digest(
         "alerts": [
             {
                 "history_id": h.id,
-                "config_name": by_config[h.config_id].name
-                if h.config_id in by_config
-                else None,
+                "config_name": by_config[h.config_id].name if h.config_id in by_config else None,
                 "metric_key": by_config[h.config_id].metric_key
                 if h.config_id in by_config
                 else None,

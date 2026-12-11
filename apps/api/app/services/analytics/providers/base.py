@@ -74,9 +74,7 @@ class ContentInfo:
 class AnalyticsProvider(Protocol):
     platform: str
 
-    async def list_content(
-        self, token: str, *, limit: int = 100
-    ) -> list[ContentInfo]: ...
+    async def list_content(self, token: str, *, limit: int = 100) -> list[ContentInfo]: ...
 
     async def fetch_content_metrics(
         self,
@@ -95,9 +93,7 @@ class AnalyticsProvider(Protocol):
         window_end: datetime | None,
     ) -> list[MetricSample]: ...
 
-    async def fetch_retention(
-        self, token: str, content: ContentInfo
-    ) -> list[RetentionSample]: ...
+    async def fetch_retention(self, token: str, content: ContentInfo) -> list[RetentionSample]: ...
 
 
 def as_date(value: datetime | None) -> date | None:

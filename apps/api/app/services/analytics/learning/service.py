@@ -122,12 +122,16 @@ async def propose(
 ) -> AnalyticsLearning:
     """Create a new draft version for a learning key (v1 or next version)."""
     existing = (
-        await session.execute(
-            select(AnalyticsLearning)
-            .where(AnalyticsLearning.learning_key == learning_key)
-            .order_by(AnalyticsLearning.version.desc())
+        (
+            await session.execute(
+                select(AnalyticsLearning)
+                .where(AnalyticsLearning.learning_key == learning_key)
+                .order_by(AnalyticsLearning.version.desc())
+            )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     version = (existing.version + 1) if existing else 1
     learning = AnalyticsLearning(
         id=f"lrn-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}",
@@ -166,24 +170,24 @@ async def act(
     payload: dict[str, Any] | None = None,
 ) -> AnalyticsLearning:
     """Apply a lifecycle action (with audit + supersede side-effects)."""
-    approval = apply_action(
-        learning, action, actor=actor, reason=reason, payload=payload
-    )
+    approval = apply_action(learning, action, actor=actor, reason=reason, payload=payload)
     session.add(approval)
 
     if action == "activate":
         # Supersede any other active/approved version of the same key.
         siblings = (
-            await session.execute(
-                select(AnalyticsLearning).where(
-                    AnalyticsLearning.learning_key == learning.learning_key,
-                    AnalyticsLearning.id != learning.id,
-                    AnalyticsLearning.lifecycle_state.in_(
-                        ("active", "approved")
-                    ),
+            (
+                await session.execute(
+                    select(AnalyticsLearning).where(
+                        AnalyticsLearning.learning_key == learning.learning_key,
+                        AnalyticsLearning.id != learning.id,
+                        AnalyticsLearning.lifecycle_state.in_(("active", "approved")),
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for sibling in siblings:
             sibling.lifecycle_state = "superseded"
             sibling.superseded_by = learning.id
@@ -203,9 +207,7 @@ async def act(
     return learning
 
 
-def build_feedback_patch(
-    learning: AnalyticsLearning, phase: int
-) -> dict[str, Any] | None:
+def build_feedback_patch(learning: AnalyticsLearning, phase: int) -> dict[str, Any] | None:
     """Approval-gated, reversible patch proposal for a target phase.
 
     Returns None when the phase is outside the controlled-feedback set or the
@@ -240,16 +242,16 @@ def build_feedback_patch(
     }
 
 
-async def active_learnings_for_phase(
-    session: AsyncSession, phase: int
-) -> list[dict[str, Any]]:
+async def active_learnings_for_phase(session: AsyncSession, phase: int) -> list[dict[str, Any]]:
     rows = (
-        await session.execute(
-            select(AnalyticsLearning).where(
-                AnalyticsLearning.lifecycle_state == "active"
+        (
+            await session.execute(
+                select(AnalyticsLearning).where(AnalyticsLearning.lifecycle_state == "active")
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     out: list[dict[str, Any]] = []
     for row in rows:
         patch = build_feedback_patch(row, phase)
@@ -283,9 +285,7 @@ async def record_patch_decision(
     return approval
 
 
-async def versions_for(
-    session: AsyncSession, learning_key: str
-) -> list[AnalyticsLearning]:
+async def versions_for(session: AsyncSession, learning_key: str) -> list[AnalyticsLearning]:
     return list(
         (
             await session.execute(
@@ -297,9 +297,7 @@ async def versions_for(
     )
 
 
-async def approvals_for(
-    session: AsyncSession, learning_id: str
-) -> list[AnalyticsLearningApproval]:
+async def approvals_for(session: AsyncSession, learning_id: str) -> list[AnalyticsLearningApproval]:
     return list(
         (
             await session.execute(
