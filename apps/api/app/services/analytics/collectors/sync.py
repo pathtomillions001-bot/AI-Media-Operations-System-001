@@ -360,9 +360,9 @@ class AnalyticsCollector:
             self._session.add(
                 AnalyticsRetentionPoint(
                     id=(
-                        f"ret-{platform}-{info.content_ref}-"
-                        f"{point.segment_index}-{int(now.timestamp())}"
-                    )[:120],
+                        f"ret-{now.strftime('%Y%m%d%H%M%S%f')}-"
+                        f"{platform}-{info.content_ref}-{point.segment_index}"
+                    )[:150],
                     platform=platform,
                     content_ref=info.content_ref,
                     ratio=point.ratio,
