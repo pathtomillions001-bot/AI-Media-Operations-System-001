@@ -13,7 +13,7 @@ Conventions (matching Phase 9 publishing models):
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import Boolean, Date, Float, ForeignKey, Index, Integer, String, Text
@@ -50,7 +50,8 @@ class AnalyticsSyncRun(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     account_ref: Mapped[str | None] = mapped_column(String(120), index=True, nullable=True)
-    status: Mapped[str] = mapped_column(String(16), default="running")  # running|succeeded|partial|failed
+    status: Mapped[str] = mapped_column(String(16), default="running")
+    # running|succeeded|partial|failed
     trigger: Mapped[str] = mapped_column(String(24), default="manual")  # manual|worker|backfill
     window_start: Mapped[datetime | None] = mapped_column(nullable=True)
     window_end: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -76,8 +77,9 @@ class AnalyticsMetricDefinition(Base):
     display_name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
     source_url: Mapped[str] = mapped_column(String(400), default="")
-    last_verified: Mapped[datetime | None] = mapped_column(Date, nullable=True)
-    availability: Mapped[str] = mapped_column(String(24), default="available")  # AVAILABILITY_STATES
+    last_verified: Mapped[date | None] = mapped_column(Date, nullable=True)
+    availability: Mapped[str] = mapped_column(String(24), default="available")
+    # AVAILABILITY_STATES
     reporting_delay_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
     derivation: Mapped[str | None] = mapped_column(Text, nullable=True)  # formula for derived
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -95,7 +97,7 @@ class AnalyticsPlatformCapability(Base):
     supported: Mapped[bool] = mapped_column(Boolean, default=False)
     detail: Mapped[str] = mapped_column(Text, default="")
     source_url: Mapped[str] = mapped_column(String(400), default="")
-    last_verified: Mapped[datetime | None] = mapped_column(Date, nullable=True)
+    last_verified: Mapped[date | None] = mapped_column(Date, nullable=True)
     constraints: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     checked_at: Mapped[datetime] = mapped_column(default=_utcnow)
 
@@ -293,7 +295,8 @@ class AnalyticsBaseline(Base):
     __tablename__ = "analytics_baselines"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    scope: Mapped[str] = mapped_column(String(24))  # channel|platform|format|category|duration|age|campaign
+    scope: Mapped[str] = mapped_column(String(24))
+    # channel|platform|format|category|duration|age|campaign
     scope_value: Mapped[str] = mapped_column(String(120), default="")
     platform: Mapped[str] = mapped_column(String(24), index=True)
     metric_key: Mapped[str] = mapped_column(String(80), index=True)
@@ -403,7 +406,8 @@ class AnalyticsExperiment(Base):
     hypothesis: Mapped[str] = mapped_column(Text, default="")
     platform: Mapped[str | None] = mapped_column(String(24), index=True, nullable=True)
     objective: Mapped[str] = mapped_column(String(120), default="")
-    design: Mapped[str] = mapped_column(String(24), default="observational")  # controlled|observational
+    design: Mapped[str] = mapped_column(String(24), default="observational")
+    # controlled|observational
     status: Mapped[str] = mapped_column(String(24), default="draft", index=True)
     # draft|awaiting_approval|approved|running|paused|completed|rejected
     variant_a: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
@@ -494,7 +498,8 @@ class AnalyticsLearningApproval(Base):
         String(36), ForeignKey("analytics_learnings.id"), index=True
     )
     version: Mapped[int] = mapped_column(Integer, default=1)
-    action: Mapped[str] = mapped_column(String(24))  # propose|approve|reject|activate|supersede|deprecate|revert
+    action: Mapped[str] = mapped_column(String(24))
+    # propose|approve|reject|activate|supersede|deprecate|revert
     actor: Mapped[str] = mapped_column(String(120), default="system")
     reason: Mapped[str] = mapped_column(Text, default="")
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
@@ -561,7 +566,8 @@ class AnalyticsApiError(Base):
     platform: Mapped[str] = mapped_column(String(24), index=True)
     endpoint: Mapped[str] = mapped_column(String(300), default="")
     status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    error_class: Mapped[str] = mapped_column(String(32), index=True)  # auth|quota|rate_limit|unsupported|network|other
+    error_class: Mapped[str] = mapped_column(String(32), index=True)
+    # auth|quota|rate_limit|unsupported|network|other
     detail: Mapped[str] = mapped_column(Text, default="")
     occurred_at: Mapped[datetime] = mapped_column(default=_utcnow, index=True)
     sync_run_id: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
