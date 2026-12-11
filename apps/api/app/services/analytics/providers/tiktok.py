@@ -78,13 +78,18 @@ class TikTokDisplayProvider:
         self, token: str, url: str, body: dict[str, Any], fields: str
     ) -> dict[str, Any]:
         assert_display_api(url)
-        result: HttpResult = await self._send(
-            "POST",
-            url,
-            params={"fields": fields},
-            json=body,
-            headers={"Authorization": f"Bearer {token}"},
-        )
+        try:
+            result: HttpResult = await self._send(
+                "POST",
+                url,
+                params={"fields": fields},
+                json=body,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except Exception as exc:  # noqa: BLE001 — classified below
+            from app.services.analytics.errors import classify_exception
+
+            raise classify_exception(exc, endpoint=url) from exc
         if result.status_code >= 400:
             raise classify_http_status(
                 result.status_code, endpoint=url, body=result.body

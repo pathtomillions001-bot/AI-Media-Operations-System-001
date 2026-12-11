@@ -108,12 +108,17 @@ class YouTubeAnalyticsProvider:
             params["maxResults"] = max_results
         if sort:
             params["sort"] = sort
-        result: HttpResult = await self._send(
-            "GET",
-            REPORTS_URL,
-            params=params,
-            headers={"Authorization": f"Bearer {token}"},
-        )
+        try:
+            result: HttpResult = await self._send(
+                "GET",
+                REPORTS_URL,
+                params=params,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except Exception as exc:  # noqa: BLE001 — classified below
+            from app.services.analytics.errors import classify_exception
+
+            raise classify_exception(exc, endpoint=REPORTS_URL) from exc
         if result.status_code >= 400:
             raise classify_http_status(
                 result.status_code,

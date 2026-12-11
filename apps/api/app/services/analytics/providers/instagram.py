@@ -87,12 +87,17 @@ class InstagramInsightsProvider:
         self, token: str, path: str, params: dict[str, Any]
     ) -> tuple[HttpResult, str]:
         url = f"{API_HOST}/{API_VERSION}/{path.lstrip('/')}"
-        result: HttpResult = await self._send(
-            "GET",
-            url,
-            params={**params, "access_token": token},
-            headers={},
-        )
+        try:
+            result: HttpResult = await self._send(
+                "GET",
+                url,
+                params={**params, "access_token": token},
+                headers={},
+            )
+        except Exception as exc:  # noqa: BLE001 — classified below
+            from app.services.analytics.errors import classify_exception
+
+            raise classify_exception(exc, endpoint=url) from exc
         return result, url
 
     @staticmethod

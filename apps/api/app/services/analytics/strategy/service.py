@@ -201,7 +201,7 @@ def decide(
         raise ValueError("action must be accepted or rejected")
     if not actor.strip():
         raise ValueError("decision requires a named actor")
-    if recommendation.status not in ("proposed", "accepted"):
+    if recommendation.status != "proposed":
         raise ValueError(
             f"recommendation already decided: {recommendation.status}"
         )

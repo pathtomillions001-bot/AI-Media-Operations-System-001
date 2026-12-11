@@ -26,6 +26,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class GraphContext:
     session: AsyncSession
     settings: Settings
+    # Optional injection points (tests / offline runs): a token resolver and
+    # per-platform provider overrides. Production leaves both None.
+    token_resolver: Any | None = None
+    provider_overrides: dict[str, Any] | None = None
 
 
 def build_workflow() -> Any:

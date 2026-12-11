@@ -63,6 +63,11 @@ class AnalyticsNetworkError(AnalyticsError):
 def classify_http_status(status_code: int, *, endpoint: str = "", body: str = "") -> AnalyticsError:
     """Map an HTTP status from a platform API onto our taxonomy."""
     lowered = body.lower()
+    # Quota messages can arrive on 400/403/429 — check before status mapping.
+    if "quota" in lowered and ("exceeded" in lowered or "limit" in lowered):
+        return AnalyticsQuotaError(
+            "quota exceeded", endpoint=endpoint, status_code=status_code
+        )
     if status_code in (401, 403):
         if "rate" in lowered and "limit" in lowered:
             return AnalyticsRateLimitError(

@@ -32,11 +32,16 @@ async def node_analytics_collection(
     if not platform:
         state["sync_status"] = "skipped"
         state["error_class"] = None
-        _log(state, "collection:skipped_no_platform")
+        _log(state, "analytics_collection:skipped_no_platform")
         return state
     from app.services.analytics.collectors.sync import AnalyticsCollector
 
-    collector = AnalyticsCollector(ctx.session, ctx.settings)
+    collector = AnalyticsCollector(
+        ctx.session,
+        ctx.settings,
+        token_resolver=ctx.token_resolver,
+        provider_overrides=ctx.provider_overrides,
+    )
     run = await collector.run_sync(
         platform,
         account_ref=state.get("account_ref"),
@@ -52,7 +57,7 @@ async def node_analytics_collection(
     state["error_class"] = (
         "classified" if run.status == "failed" else None
     )
-    _log(state, f"collection:{run.status}:{run.items_collected}")
+    _log(state, f"analytics_collection:{run.status}:{run.items_collected}")
     return state
 
 
@@ -113,7 +118,7 @@ async def node_metrics_normalisation(
     state["integrity_notes"] = notes
     _log(
         state,
-        f"normalisation:raw={raw_count}:norm={norm_count}:"
+        f"metrics_normalisation:raw={raw_count}:norm={norm_count}:"
         f"missing={len(missing_rows)}:ok={leaked == 0}",
     )
     return state
@@ -132,7 +137,7 @@ async def node_performance_diagnostics(
     metric_keys = state.get("diagnostic_metric_keys") or []
     window_label = state.get("window_label", "7d")
     if not (platform and content_refs and metric_keys):
-        _log(state, "diagnostics:skipped")
+        _log(state, "performance_diagnostics:skipped")
         state.setdefault("diagnostic_ids", [])
         state.setdefault("classifications", {})
         return state
@@ -150,7 +155,7 @@ async def node_performance_diagnostics(
         f"{d.target_ref}:{d.metric_key}": d.classification
         for d in diagnostics
     }
-    _log(state, f"diagnostics:{len(diagnostics)}")
+    _log(state, f"performance_diagnostics:{len(diagnostics)}")
     return state
 
 
@@ -176,7 +181,7 @@ async def node_audience_retention(
             unmapped.append(ref)
     state["retention_mappings"] = mappings
     state["unmapped_content"] = unmapped
-    _log(state, f"audience:mapped={len(mappings)}:unmapped={len(unmapped)}")
+    _log(state, f"audience_retention:mapped={len(mappings)}:unmapped={len(unmapped)}")
     return state
 
 
@@ -189,7 +194,7 @@ async def node_creative_intelligence(
     platform = state.get("platform", "")
     metric_key = state.get("creative_metric_key", "engagement_rate_percent")
     if not platform:
-        _log(state, "creative:skipped")
+        _log(state, "creative_intelligence:skipped")
         state.setdefault("pattern_ids", [])
         state["association_only"] = True
         return state
@@ -201,7 +206,7 @@ async def node_creative_intelligence(
     )
     state["pattern_ids"] = [p.id for p in patterns]
     state["association_only"] = True  # structural guarantee
-    _log(state, f"creative:patterns={len(patterns)}:association_only")
+    _log(state, f"creative_intelligence:patterns={len(patterns)}:association_only")
     return state
 
 
@@ -260,7 +265,7 @@ async def node_growth_strategy(
     )
     state["recommendation_ids"] = [r.id for r in recommendations]
     state["recommendations_generated"] = len(recommendations)
-    _log(state, f"strategy:recommendations={len(recommendations)}")
+    _log(state, f"growth_strategy:recommendations={len(recommendations)}")
     return state
 
 
@@ -299,7 +304,7 @@ async def node_content_learning(
     state["feedback_patches"] = patches
     _log(
         state,
-        f"learning:active={len(active)}:patches={len(patches)}:gated",
+        f"content_learning:active={len(active)}:patches={len(patches)}:gated",
     )
     return state
 
@@ -329,7 +334,7 @@ async def node_reporting_alerts(
     state["digest_alert_count"] = len(digest["alerts"])
     _log(
         state,
-        f"reporting:report={report.id}:alerts={len(fired)}:"
+        f"reporting_alerts:report={report.id}:alerts={len(fired)}:"
         f"sections_ok={state['report_sections_valid']}",
     )
     return state

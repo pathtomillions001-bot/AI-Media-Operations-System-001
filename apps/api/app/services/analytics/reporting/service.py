@@ -47,6 +47,9 @@ async def generate_report(
     title: str | None = None,
     generated_by: str = "reporting_agent",
 ) -> AnalyticsReport:
+    from app.services.analytics.metrics.registry import seed_metric_definitions
+
+    await seed_metric_definitions(session)
     now = datetime.now(UTC).replace(tzinfo=None)
     days = {"24h": 1, "48h": 2, "7d": 7, "28d": 28, "90d": 90}.get(
         window_label, 7
