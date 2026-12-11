@@ -16,9 +16,6 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.config import Settings
 from app.models.analytics import (
     AnalyticsAccountPerformance,
@@ -28,6 +25,8 @@ from app.models.analytics import (
     _utcnow,
 )
 from app.services.analytics.normalisation.engine import engagement_rate
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 _VIEW_METRIC = {
     "youtube": "yt_views",
@@ -69,6 +68,8 @@ async def aggregate_window(
     # newest value per (content_ref, metric_key)
     newest: dict[tuple[str, str], AnalyticsNormalisedObservation] = {}
     for row in sorted(rows, key=lambda r: r.created_at, reverse=True):
+        if not row.content_ref:
+            continue
         key = (row.content_ref, row.metric_key)
         if key not in newest:
             newest[key] = row
@@ -150,21 +151,20 @@ async def aggregate_window(
 
     # ── account rollup ───────────────────────────────────────────────────
     by_account: dict[str, dict[str, float]] = {}
-    account_for: dict[str, str] = {}
     for row in newest.values():
         if not row.account_ref:
             continue
         by_account.setdefault(row.account_ref, {})
         by_account[row.account_ref][row.metric_key] = row.value
-        account_for[row.metric_key] = row.account_ref
     follower_metrics = ("ig_follower_count", "yt_subscribers_gained")
     account_count = 0
-    for account_ref, metrics in by_account.items():
-        views = metrics.get(view_metric) if view_metric else None
+    for account_ref, acct_metrics in by_account.items():
+        acct_views = acct_metrics.get(view_metric) if view_metric else None
         followers = next(
-            (metrics[m] for m in follower_metrics if m in metrics), None
+            (acct_metrics[m] for m in follower_metrics if m in acct_metrics),
+            None,
         )
-        existing = (
+        acct_existing = (
             await session.execute(
                 select(AnalyticsAccountPerformance).where(
                     AnalyticsAccountPerformance.platform == platform,
@@ -173,7 +173,7 @@ async def aggregate_window(
                 )
             )
         ).scalars().first()
-        perf = existing or AnalyticsAccountPerformance(
+        acct_perf = acct_existing or AnalyticsAccountPerformance(
             id=(
                 f"ap-{platform}-{account_ref}-{window_label}"
             ).replace(" ", "-")[:150],
@@ -181,15 +181,15 @@ async def aggregate_window(
             account_ref=account_ref,
             window_label=window_label,
         )
-        perf.window_start = window_start
-        perf.window_end = window_end
-        perf.views = views
-        perf.followers = followers
-        perf.metrics = dict(sorted(metrics.items()))
-        perf.quality_warnings = []
-        perf.updated_at = _utcnow()
-        if existing is None:
-            session.add(perf)
+        acct_perf.window_start = window_start
+        acct_perf.window_end = window_end
+        acct_perf.views = acct_views
+        acct_perf.followers = followers
+        acct_perf.metrics = dict(sorted(acct_metrics.items()))
+        acct_perf.quality_warnings = []
+        acct_perf.updated_at = _utcnow()
+        if acct_existing is None:
+            session.add(acct_perf)
         account_count += 1
 
         # ── snapshot for this account+window ─────────────────────────────
@@ -223,8 +223,8 @@ async def aggregate_window(
                     window_start=window_start,
                     window_end=window_end,
                     payload={
-                        "metrics": dict(sorted(metrics.items())),
-                        "views": views,
+                        "metrics": dict(sorted(acct_metrics.items())),
+                        "views": acct_views,
                         "followers": followers,
                         "content_items": content_count,
                         "generated_by": "aggregation",
