@@ -300,6 +300,31 @@ class Settings(BaseSettings):
     tiktok_client_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
     tiktok_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
 
+    # ── Phase 10 — Analytics & Growth Intelligence ────────────────────────
+    # Background analytics collection worker (sync runs, snapshots, baselines).
+    # Default-off: run `python -m app.services.analytics.worker` or set true.
+    analytics_worker_enabled: bool = False
+    # How many days of history a first sync/backfill collects per account.
+    analytics_backfill_days: int = 28
+    # Comma-separated snapshot windows (reporting windows are fixed labels).
+    analytics_snapshot_windows: str = "24h,48h,7d,28d,90d,lifetime"
+    # Minimum sample size before any baseline/diagnostic/pattern is published.
+    analytics_min_sample_size: int = 5
+    # Minimum age (hours) of observations before a baseline is trusted.
+    analytics_baseline_min_age_hours: int = 24
+    # Default cooldown between repeated firings of the same alert config.
+    analytics_alert_cooldown_minutes: int = 360
+    # Hour-of-day (UTC) for the daily digest generation job.
+    analytics_daily_digest_hour: int = 8
+    # Allow LLM interpretation of already-computed numbers (never raw math).
+    analytics_llm_interpretation_enabled: bool = True
+    # Bump when normalisation behaviour changes (stored on every row).
+    analytics_normalisation_version: str = "1.0.0"
+    # Maximum content items a single sync run will process per account.
+    analytics_max_sync_content: int = 100
+    # Maximum rows per page for analytics list endpoints.
+    analytics_page_size: int = 50
+
     openai_embedding_model: str = ""
 
     @field_validator("youtube_daily_quota_limit", "audio_max_project_cost_usd", mode="before")
