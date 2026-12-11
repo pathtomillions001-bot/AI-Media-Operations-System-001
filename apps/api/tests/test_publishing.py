@@ -468,9 +468,7 @@ async def test_oauth_state_single_use_and_expiry(app: Any) -> None:
         from app.models.publishing import OauthSession
 
         row2 = (
-            await session.scalars(
-                select(OauthSession).where(OauthSession.state == state2)
-            )
+            await session.scalars(select(OauthSession).where(OauthSession.state == state2))
         ).first()
         assert row2 is not None
         row2.expires_at = _utcnow() - timedelta(minutes=1)

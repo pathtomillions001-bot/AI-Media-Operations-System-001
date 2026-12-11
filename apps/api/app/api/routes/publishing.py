@@ -338,7 +338,7 @@ async def approve_package(package_id: uuid.UUID, request: Request) -> Response:
             PublishingEvent(
                 id=uuid.uuid4(),
                 event_type="package.approved",
-                actor=package.approved_by or 'user',
+                actor=package.approved_by or "user",
                 payload={"package_id": str(package.id)},
             )
         )
@@ -365,7 +365,7 @@ async def reject_package(package_id: uuid.UUID, request: Request) -> Response:
                     publication,
                     REJECTED,
                     reason="package rejected",
-                    actor=package.approved_by or 'user',
+                    actor=package.approved_by or "user",
                 )
         await session.commit()
         return ok(_package_row(package))
@@ -854,6 +854,7 @@ async def get_publishing_settings(request: Request) -> Response:
                 "max_publications_per_day": cfg.publishing_max_publications_per_day,
                 "status_poll_seconds": cfg.publishing_status_poll_seconds,
                 "worker_poll_seconds": cfg.publishing_worker_poll_seconds,
+                "worker_enabled": cfg.publishing_worker_enabled,
                 "media_url_ttl_seconds": cfg.publishing_media_url_ttl_seconds,
             }
         )
@@ -1055,6 +1056,7 @@ async def signed_media(request: Request, key: str, exp: str, sig: str) -> Respon
 
 
 # --------------------------------------------------------------------- helpers
+
 
 def _content_types_for(platform: str) -> list[str]:
     if platform == "youtube":

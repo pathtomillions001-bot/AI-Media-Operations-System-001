@@ -28,6 +28,7 @@ import {
   RefreshCw,
   Scissors,
   Search,
+  Send,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -70,6 +71,7 @@ import {
 import AudioProductionStudio from "@/components/audio-production-studio";
 import ResearchStudio from "@/components/research-studio";
 import ScriptStudio from "@/components/script-studio";
+import PublishingStudio from "@/components/publishing-studio";
 import ShortFormStudio from "@/components/short-form-studio";
 import VideoEditingStudio from "@/components/video-editing-studio";
 import VisualProductionStudio from "@/components/visual-production-studio";
@@ -100,6 +102,7 @@ const navigation = [
   { section: "audio", name: "Audio Production Studio", icon: AudioLines },
   { section: "video", name: "Video Editing Studio", icon: Play },
   { section: "shorts", name: "Short-Form Studio", icon: Scissors },
+  { section: "publishing", name: "Publishing Studio", icon: Send },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -149,6 +152,11 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
     title: "Short-Form Production Studio",
     description:
       "Discover, script, adapt, render, and review vertical cuts of completed documentaries — publishing stays out of scope.",
+  },
+  publishing: {
+    title: "Publishing & Distribution Studio",
+    description:
+      "Connect official platform accounts, package content with verified limits, obtain human approval, schedule in UTC, and monitor real publication states — never a simulated upload.",
   },
   runs: {
     title: "Discovery Runs",
@@ -1640,6 +1648,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "audio" ? <AudioProductionStudio /> : null}
       {currentSection === "video" ? <VideoEditingStudio /> : null}
       {currentSection === "shorts" ? <ShortFormStudio /> : null}
+      {currentSection === "publishing" ? <PublishingStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

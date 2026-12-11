@@ -1129,3 +1129,13 @@ button.audio-provider-chip:hover { border-color: #526659; color: #d2ded5; }
   .audio-record-row { grid-template-columns: 7px minmax(0, 1fr); }
   .audio-record-actions { grid-column: 2; justify-content: flex-start; }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 — Publishing & Distribution Studio                                  */
+/* -------------------------------------------------------------------------- */
+.publishing-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.publishing-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid #2a3531; border-radius: 8px; background: #111715; }
+.publishing-stat-value { font-family: var(--mono); font-size: 22px; color: #d7e2db; }
+.publishing-connect-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.publishing-meta-editor { width: 100%; min-height: 170px; margin: 8px 0; padding: 10px; border: 1px solid #2a3531; border-radius: 6px; background: #0d1210; color: #c8d4cd; font-family: var(--mono); font-size: 11px; line-height: 1.5; }
+.publishing-json-view { max-height: 220px; overflow: auto; padding: 10px; border: 1px solid #2a3531; border-radius: 6px; background: #0d1210; color: #9fb0a7; font-family: var(--mono); font-size: 10px; }
