@@ -262,6 +262,30 @@ class Settings(BaseSettings):
     shorts_max_project_cost_usd: float = Field(default=25.0, ge=0.0)
     shorts_budget_confirmed: bool = False
 
+    # -------------------------------------------------------- Phase 9 publishing
+    publishing_worker_enabled: bool = False
+    publishing_worker_poll_seconds: float = Field(default=3, gt=0, le=60)
+    publishing_worker_lease_seconds: int = Field(default=300, ge=30, le=7200)
+    publishing_worker_max_attempts: int = Field(default=3, ge=1, le=10)
+    publishing_media_url_ttl_seconds: int = Field(default=900, ge=60, le=86_400)
+    publishing_public_base_url: str = ""
+    publishing_default_timezone: str = "Africa/Nairobi"
+    publishing_max_publications_per_day: int = Field(default=10, ge=1, le=1000)
+    publishing_status_poll_seconds: int = Field(default=60, ge=10, le=3600)
+    publishing_token_encryption_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    # OAuth clients (never stored in ordinary application tables)
+    youtube_client_id: str = ""
+    youtube_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    youtube_oauth_enabled: bool = False
+    instagram_client_id: str = ""
+    instagram_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    instagram_oauth_enabled: bool = False
+    # tiktok_client_key / tiktok_client_secret are shared with the Phase 2
+    # research integration (defined below) — one TikTok developer app.
+    tiktok_oauth_enabled: bool = False
+    # Live integration tests stay disabled unless explicitly armed.
+    publishing_live_tests: bool = False
+
     intelligence_worker_enabled: bool = True
     intelligence_worker_poll_seconds: float = Field(default=3, ge=1, le=60)
     intelligence_worker_lease_seconds: int = Field(default=300, ge=30, le=3600)

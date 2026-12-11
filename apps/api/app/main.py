@@ -19,6 +19,7 @@ from app.api.routes import (
     intelligence,
     orchestration,
     providers,
+    publishing,
     research,
     shorts,
     storytelling,
@@ -38,6 +39,7 @@ from app.services.idempotency import IdempotencyGuard
 from app.services.llm.registry import ProviderRegistry, build_provider_registry
 from app.services.llm.retry import LLMRouter
 from app.services.providers import ProviderMonitoringService
+from app.services.publishing.worker import PublishingWorkerLoop
 from app.shorts.worker import ShortsRenderWorkerLoop
 from app.video.processing import FFmpegVideoProcessor
 from app.video.worker import VideoRenderWorkerLoop
@@ -95,6 +97,7 @@ def create_app(
     video_worker = VideoRenderWorkerLoop(db, runtime_settings)
     shorts_processor = FFmpegVideoProcessor(runtime_settings)
     shorts_worker = ShortsRenderWorkerLoop(runtime_settings, db.session_factory, shorts_processor)
+    publishing_worker = PublishingWorkerLoop(runtime_settings, db.session_factory)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -113,12 +116,18 @@ def create_app(
             shorts_worker_task = asyncio.create_task(
                 shorts_worker.run_forever(), name="phase8-shorts-worker"
             )
+        publishing_worker_task: asyncio.Task[None] | None = None
+        if runtime_settings.publishing_worker_enabled:
+            publishing_worker_task = asyncio.create_task(
+                publishing_worker.run_forever(), name="phase9-publishing-worker"
+            )
         try:
             yield
         finally:
             audio_worker.stop()
             video_worker.stop()
             shorts_worker.stop()
+            publishing_worker.stop()
             if audio_worker_task is not None:
                 with suppress(asyncio.CancelledError):
                     await audio_worker_task
@@ -128,6 +137,9 @@ def create_app(
             if shorts_worker_task is not None:
                 with suppress(asyncio.CancelledError):
                     await shorts_worker_task
+            if publishing_worker_task is not None:
+                with suppress(asyncio.CancelledError):
+                    await publishing_worker_task
             await intelligence_service.close()
             await visual_service.close()
             if owns_registry:
@@ -163,6 +175,7 @@ def create_app(
     app.state.audio_worker = audio_worker
     app.state.video_worker = video_worker
     app.state.shorts_worker = shorts_worker
+    app.state.publishing_worker = publishing_worker
     app.state.shorts_processor = shorts_processor
     app.state.idempotency_guard = IdempotencyGuard()
     app.state.started_at = time.monotonic()
@@ -189,8 +202,17 @@ def create_app(
         protected_path = path == runtime_settings.api_prefix or path.startswith(
             f"{runtime_settings.api_prefix}/"
         )
+        # Phase 9: platform-facing endpoints authenticate with their own
+        # credentials (single-use OAuth state, HMAC webhook signature, expiring
+        # media signature) because external services cannot send admin headers.
+        publishing_exempt = (
+            path.startswith(f"{runtime_settings.api_prefix}/publishing/oauth/")
+            or path.startswith(f"{runtime_settings.api_prefix}/publishing/webhooks/")
+            or path == f"{runtime_settings.api_prefix}/publishing/media"
+        )
         if (
             protected_path
+            and not publishing_exempt
             and request.method != "OPTIONS"
             and not is_admin_request_authorized(request, runtime_settings)
         ):
@@ -301,6 +323,7 @@ def create_app(
     api_router.include_router(audio.router)
     api_router.include_router(video.router)
     api_router.include_router(shorts.router)
+    api_router.include_router(publishing.router)
     app.include_router(health.router)
     app.include_router(api_router)
     return app
