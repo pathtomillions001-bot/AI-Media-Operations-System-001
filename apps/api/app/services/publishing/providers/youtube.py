@@ -12,13 +12,14 @@ visibility and a future UTC RFC 3339 timestamp only.
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from app.services.publishing.errors import PlatformApiError, classify_error_code
+from app.services.publishing.errors import PlatformApiError, PublishingError, classify_error_code
 from app.services.publishing.providers.base import PublishRequest, PublishResult, StatusResult
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ logger = logging.getLogger(__name__)
 UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
 THUMBNAILS_URL = "https://www.googleapis.com/youtube/v3/thumbnails/set"
+CAPTIONS_UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/captions"
 CHUNK_SIZE = 8 * 1024 * 1024  # multiples of 256 KB;8 MiB per PUT
 
 PRIVACY_VALUES = {"private", "unlisted", "public"}
@@ -109,6 +111,17 @@ class YouTubeProvider:
         )
 
         # Thumbnail (best effort, only when supplied and permitted by quota).
+        caption_status = "skipped"
+        if request.subtitle_paths and video_id:
+            uploaded_captions = 0
+            for subtitle in request.subtitle_paths:
+                try:
+                    await self.upload_caption(video_id, subtitle, tokens, http)
+                    uploaded_captions += 1
+                except PublishingError as exc:
+                    logger.warning("caption upload failed: %s", exc.message)
+            caption_status = f"uploaded:{uploaded_captions}/{len(request.subtitle_paths)}"
+
         thumbnail_status = "skipped"
         if request.cover_path is not None and request.cover_path.is_file():
             try:
@@ -130,13 +143,66 @@ class YouTubeProvider:
             provider_status="uploaded" if not scheduled else "scheduled",
             session_ref=None,
             session_kind=None,
-            raw={"privacyStatus": privacy, "publishAt": publish_at, "thumbnail": thumbnail_status},
+            raw={
+                "privacyStatus": privacy,
+                "publishAt": publish_at,
+                "thumbnail": thumbnail_status,
+                "captions": caption_status,
+            },
             message=(
                 "Video uploaded privately; platform will publish at the scheduled time."
                 if scheduled
                 else "Video uploaded; awaiting platform processing."
             ),
         )
+
+    async def upload_caption(
+        self,
+        video_id: str,
+        subtitle_path: Path,
+        tokens: dict[str, Any],
+        http: httpx.AsyncClient,
+    ) -> None:
+        """Upload one subtitle track via captions.insert (multipart, youtube.upload).
+
+        Best-effort: called only after the video itself is confirmed; failures
+        are logged and never fail the publication.
+        """
+        content = subtitle_path.read_bytes()  # noqa: ASYNC240 - small local file
+        language = "en"
+        name = subtitle_path.stem
+        boundary = "neurocaptionboundary123"
+        meta = json.dumps(
+            {
+                "snippet": {
+                    "videoId": video_id,
+                    "language": language,
+                    "name": name,
+                    "isDraft": False,
+                }
+            }
+        ).encode()
+        body = (
+            (
+                f"--{boundary}\r\n"
+                "Content-Type: application/json; charset=UTF-8\r\n\r\n"
+                + meta.decode()
+                + f"\r\n--{boundary}\r\n"
+                "Content-Type: application/octet-stream\r\n\r\n"
+            ).encode()
+            + content
+            + f"\r\n--{boundary}--\r\n".encode()
+        )
+        response = await http.post(
+            f"{CAPTIONS_UPLOAD_URL}?uploadType=multipart&part=snippet",
+            headers={
+                "Authorization": f"Bearer {tokens.get('access_token')}",
+                "Content-Type": f"multipart/related; boundary={boundary}",
+            },
+            content=body,
+        )
+        if response.status_code not in (200, 201):
+            raise self._map_error(response, "captions.insert")
 
     async def _upload_bytes(
         self, session_uri: str, path: Path, *, access_token: str, http: httpx.AsyncClient

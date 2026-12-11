@@ -75,6 +75,36 @@ class InstagramProvider:
             raw={"container_id": container_id},
         )
 
+    async def fetch_publishing_limits(
+        self, ig_user_id: str, tokens: dict[str, Any], http: httpx.AsyncClient
+    ) -> dict[str, Any]:
+        """GET /{ig}/content_publishing_limit — real quota consumption (read-only)."""
+        access_token = str(tokens.get("access_token") or "")
+        response = await http.get(
+            f"{self.api_host}/{ig_user_id}/content_publishing_limit",
+            params={"access_token": access_token, "fields": "quota_usage,quota_total"},
+            timeout=15.0,
+        )
+        if response.status_code >= 400:
+            raise self._map_error(response, "content_publishing_limit")
+        payload = response.json()
+        if payload.get("error"):
+            err = payload["error"]
+            raise PlatformApiError(
+                str(err.get("message") or "content_publishing_limit failed."),
+                code="permission_denied"
+                if str(err.get("code") or "") in {"10", "200", "283"}
+                else "platform_error",
+                retryable=False,
+                provider_code=str(err.get("code") or ""),
+            )
+        quota = (payload.get("data") or [{}])[0] if payload.get("data") else {}
+        return {
+            "quota_total": quota.get("quota_total"),
+            "quota_usage": quota.get("quota_usage"),
+            "window_hours": 24,
+        }
+
     async def poll(
         self, session_ref: str, tokens: dict[str, Any], http: httpx.AsyncClient, *, kind: str = ""
     ) -> StatusResult:

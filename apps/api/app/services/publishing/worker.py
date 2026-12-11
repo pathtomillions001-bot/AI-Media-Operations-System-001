@@ -464,6 +464,14 @@ class PublishingWorkerLoop:
         scheduled = None
         if publication.scheduled_at is not None and publication.platform == "youtube":
             scheduled = publication.scheduled_at
+        subtitle_paths: list[Path] = []
+        for key in (package.subtitle_storage_keys or {}).values():
+            if not isinstance(key, str) or not key:
+                continue
+            try:
+                subtitle_paths.append(local_media_path(self.settings, key))
+            except FileNotFoundError:
+                logger.warning("subtitle %s not found; skipping caption upload", key)
         return PublishRequest(
             publication_id=str(publication.id),
             platform=publication.platform,
@@ -485,4 +493,5 @@ class PublishingWorkerLoop:
                 (package.disclosures or {}).get("commercial_confirmed")
                 or not disclosures.get("paid_partnership")
             ),
+            subtitle_paths=subtitle_paths,
         )

@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from app.services.publishing.errors import PlatformApiError
+from app.services.publishing.errors import PlatformApiError, PublishingError
 from app.services.publishing.providers.base import PublishRequest, PublishResult, StatusResult
 
 CHUNK_SIZE = 10 * 1024 * 1024  # 10 MiB chunks (multiple of256 KB)
@@ -80,6 +80,21 @@ class TikTokProvider:
         post_info: dict[str, Any] = {"title": request.description[:2200]}
         if mode == "DIRECT_POST":
             privacy = str(request.privacy or "")
+            # Creator info (20/min) supplies this account's real privacy options
+            # and interaction flags; fall back to the documented set on failure.
+            try:
+                info = await self.creator_info(tokens, http)
+            except PublishingError:
+                info = {}
+            options = list(info.get("privacy_level_options") or [])
+            if options and privacy not in options:
+                raise PlatformApiError(
+                    f"Privacy level {privacy!r} is not offered for this account "
+                    f"(options: {', '.join(options)}).",
+                    code="privacy_level_option_mismatch",
+                    retryable=False,
+                    provider_code="privacy_level_option_mismatch",
+                )
             if privacy not in PRIVACY_VALUES:
                 raise PlatformApiError(
                     f"Privacy level {privacy!r} is not a documented TikTok value.",

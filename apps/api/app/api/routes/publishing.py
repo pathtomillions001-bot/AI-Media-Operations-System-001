@@ -104,6 +104,10 @@ def _settings(request: Request) -> Settings:
     return cast(Settings, request.app.state.settings)
 
 
+async def _live_http() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=10.0)
+
+
 async def _actor(request: Request) -> str:
     # X-Actor header carries the human identity for audit purposes.
     return request.headers.get("x-actor", "console-user")
@@ -700,6 +704,22 @@ async def platform_limits(account_id: uuid.UUID, request: Request) -> Response:
         used_24h = await count_published_last_24h(session, account.id)
         spec = dict(profile.spec) if profile else {}
         quota = spec.get("quota") or {}
+        live: dict[str, Any] = {}
+        # Read-only platform quota probe — only with live tests explicitly on.
+        if _settings(request).publishing_live_tests and account.revocation_state == "active":
+            try:
+                service = AccountService(_settings(request), session)
+                tokens = await service.ensure_fresh_token(account, await _live_http())
+                if account.platform == "instagram":
+                    from app.services.publishing.providers.instagram import InstagramProvider
+
+                    ig_user_id = str(tokens.get("platform_user_id") or "")
+                    if ig_user_id:
+                        live = await InstagramProvider().fetch_publishing_limits(
+                            ig_user_id, tokens, await _live_http()
+                        )
+            except Exception as exc:  # noqa: BLE001 - best effort
+                live = {"error": str(getattr(exc, "message", exc))[:200]}
         return ok(
             {
                 "platform": account.platform,
@@ -713,6 +733,7 @@ async def platform_limits(account_id: uuid.UUID, request: Request) -> Response:
                 "last_verified": profile.last_verified.isoformat()
                 if profile and profile.last_verified
                 else None,
+                "platform_limit_live": live,
             }
         )
 

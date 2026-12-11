@@ -108,6 +108,25 @@ function addMonths(cursor: Date, delta: number): Date {
   return new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1);
 }
 
+function calendarRange(
+  cursor: Date,
+  view: "day" | "week" | "month",
+): { start: Date; end: Date } {
+  if (view === "day") {
+    return { start: cursor, end: cursor };
+  }
+  if (view === "week") {
+    const weekday = (cursor.getDay() + 6) % 7; // Monday-first weeks
+    const start = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - weekday);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    return { start, end };
+  }
+  return {
+    start: new Date(cursor.getFullYear(), cursor.getMonth(), 1),
+    end: new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0),
+  };
+}
+
 function isoDate(d: Date): string {
   const m = `${d.getMonth() + 1}`.padStart(2, "0");
   const day = `${d.getDate()}`.padStart(2, "0");
@@ -132,6 +151,7 @@ export default function PublishingStudio() {
   const [queue, setQueue] = useState<Publication[]>([]);
   const [history, setHistory] = useState<Publication[]>([]);
   const [calendar, setCalendar] = useState<CalendarDay | null>(null);
+  const [calendarView, setCalendarView] = useState<"day" | "week" | "month">("month");
   const [calendarCursor, setCalendarCursor] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -189,16 +209,7 @@ export default function PublishingStudio() {
             break;
           }
           case "calendar": {
-            const start = new Date(
-              calendarCursor.getFullYear(),
-              calendarCursor.getMonth(),
-              1,
-            );
-            const end = new Date(
-              calendarCursor.getFullYear(),
-              calendarCursor.getMonth() + 1,
-              0,
-            );
+            const { start, end } = calendarRange(calendarCursor, calendarView);
             const cal = await publishingApi.calendar(
               isoDate(start),
               isoDate(end),
@@ -257,7 +268,7 @@ export default function PublishingStudio() {
         if (!stale()) setBusy(null);
       }
     },
-    [calendarCursor, refreshAccounts, refreshDashboard, settings, showMessage],
+    [calendarCursor, calendarView, refreshAccounts, refreshDashboard, settings, showMessage],
   );
 
   useEffect(() => {
@@ -271,7 +282,7 @@ export default function PublishingStudio() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, calendarView]);
 
   // OAuth return banner (?publishing=connected&platform=...&status=...)
   useEffect(() => {
@@ -776,22 +787,61 @@ export default function PublishingStudio() {
             <h2 id="publishing-calendar-heading">
               Publishing calendar ({calendar?.timezone ?? settings?.default_timezone ?? "Africa/Nairobi"})
             </h2>
-            <div>
+            <div className="publishing-connect-row">
+              <button
+                type="button"
+                className={calendarView === "day" ? "audio-primary-button" : "audio-secondary-button"}
+                onClick={() => setCalendarView("day")}
+              >
+                Day
+              </button>
+              <button
+                type="button"
+                className={calendarView === "week" ? "audio-primary-button" : "audio-secondary-button"}
+                onClick={() => setCalendarView("week")}
+              >
+                Week
+              </button>
+              <button
+                type="button"
+                className={calendarView === "month" ? "audio-primary-button" : "audio-secondary-button"}
+                onClick={() => setCalendarView("month")}
+              >
+                Month
+              </button>
               <button
                 type="button"
                 className="audio-secondary-button"
+                aria-label="Previous period"
                 onClick={() => {
-                  setCalendarCursor(addMonths(calendarCursor, -1));
+                  const step =
+                    calendarView === "month"
+                      ? addMonths(calendarCursor, -1)
+                      : new Date(
+                          calendarCursor.getFullYear(),
+                          calendarCursor.getMonth(),
+                          calendarCursor.getDate() - (calendarView === "day" ? 1 : 7),
+                        );
+                  setCalendarCursor(step);
                   void loadTab("calendar");
                 }}
               >
                 ←
-              </button>{" "}
+              </button>
               <button
                 type="button"
                 className="audio-secondary-button"
+                aria-label="Next period"
                 onClick={() => {
-                  setCalendarCursor(addMonths(calendarCursor, 1));
+                  const step =
+                    calendarView === "month"
+                      ? addMonths(calendarCursor, 1)
+                      : new Date(
+                          calendarCursor.getFullYear(),
+                          calendarCursor.getMonth(),
+                          calendarCursor.getDate() + (calendarView === "day" ? 1 : 7),
+                        );
+                  setCalendarCursor(step);
                   void loadTab("calendar");
                 }}
               >
@@ -800,7 +850,8 @@ export default function PublishingStudio() {
             </div>
           </div>
           <p className="audio-muted">
-            Times are stored in UTC and displayed in your timezone. Scheduling happens inside NEURO;
+            {calendarView} view · {calendar?.start ?? ""} → {calendar?.end ?? ""} · times are stored
+            in UTC and displayed in your timezone. Scheduling happens inside NEURO;
             platform-side scheduling is shown as a separate state.
           </p>
           <table className="audio-data-table">

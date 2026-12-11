@@ -24,6 +24,7 @@ class PublishRequest:
     disclosures: dict[str, Any] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
     consent_confirmed: bool = False
+    subtitle_paths: list[Path] = field(default_factory=list)  # SRT/VTT where authorized
 
 
 @dataclass(slots=True)

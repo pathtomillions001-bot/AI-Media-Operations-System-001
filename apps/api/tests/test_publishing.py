@@ -1011,3 +1011,91 @@ async def test_calendar_converts_to_local_timezone(
     assert len(items) == 1
     assert items[0]["scheduled_local"].startswith(future_local.date().isoformat())
     assert items[0]["id"] == str(publication_id)
+
+
+# ------------------------------------------------- provider unit tests (mock)
+async def test_youtube_caption_upload_multipart() -> None:
+    """captions.insert builds a multipart body against the official endpoint."""
+    import httpx
+    from app.services.publishing.providers.youtube import YouTubeProvider
+
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["content_type"] = request.headers.get("content-type", "")
+        seen["body"] = request.content
+        return httpx.Response(200, json={"id": "caption-1"})
+
+    provider = YouTubeProvider()
+    subtitle = Path("/tmp/neuro-caption-test.srt")
+    subtitle.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello documentary.\n")  # noqa: ASYNC240
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        await provider.upload_caption(
+            "yt-video-1",
+            subtitle,
+            {"access_token": "token-abc"},
+            http,
+        )
+    assert str(seen["url"]).startswith("https://www.googleapis.com/upload/youtube/v3/captions")
+    assert "uploadType=multipart" in str(seen["url"])
+    assert "multipart/related" in str(seen["content_type"])
+    body = seen["body"]
+    assert isinstance(body, bytes)
+    assert b"yt-video-1" in body
+    assert b"Hello documentary." in body
+
+
+async def test_instagram_publishing_limits_readonly() -> None:
+    import httpx
+    from app.services.publishing.providers.instagram import InstagramProvider
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "/content_publishing_limit" in str(request.url)
+        return httpx.Response(200, json={"data": [{"quota_total": 100, "quota_usage": 3}]})
+
+    provider = InstagramProvider()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        limits = await provider.fetch_publishing_limits("ig-user-1", {"access_token": "tok"}, http)
+    assert limits["quota_total"] == 100
+    assert limits["quota_usage"] == 3
+    assert limits["window_hours"] == 24
+
+
+async def test_tiktok_privacy_validated_against_creator_info() -> None:
+    import httpx
+    from app.services.publishing.providers.base import PublishRequest
+    from app.services.publishing.providers.tiktok import TikTokProvider
+
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        calls.append(url)
+        if "creator_info/query" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "privacy_level_options": ["SELF_ONLY"],
+                        "max_video_post_duration_sec": 600,
+                    }
+                },
+            )
+        return httpx.Response(200, json={"data": {}})
+
+    provider = TikTokProvider()
+    request = PublishRequest(
+        publication_id="pub-1",
+        platform="tiktok",
+        title="t",
+        description="d",
+        privacy="PUBLIC_TO_EVERYONE",
+        media_path=Path("/tmp/does-not-need-to-exist.mp4"),
+        metadata={"post_mode": "DIRECT_POST"},
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        with pytest.raises(PublishingError) as exc:
+            await provider.publish(request, {"access_token": "tok"}, http)
+    assert exc.value.code == "privacy_level_option_mismatch"
+    assert any("creator_info/query" in url for url in calls)
