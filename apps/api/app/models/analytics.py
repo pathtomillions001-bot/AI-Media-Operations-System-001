@@ -69,7 +69,7 @@ class AnalyticsMetricDefinition(Base):
 
     __tablename__ = "analytics_metric_definitions"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     metric_key: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)  # "all" for shared metrics
     category: Mapped[str] = mapped_column(String(24))  # METRIC_CATEGORIES
@@ -91,7 +91,7 @@ class AnalyticsPlatformCapability(Base):
 
     __tablename__ = "analytics_platform_capabilities"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     capability_key: Mapped[str] = mapped_column(String(80))
     supported: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -173,7 +173,7 @@ class AnalyticsSnapshot(Base):
 
     __tablename__ = "analytics_snapshots"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     account_ref: Mapped[str] = mapped_column(String(120), index=True)
     window_label: Mapped[str] = mapped_column(String(16))  # SNAPSHOT_WINDOWS
@@ -202,7 +202,7 @@ class AnalyticsContentPerformance(Base):
 
     __tablename__ = "analytics_content_performance"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     account_ref: Mapped[str | None] = mapped_column(String(120), index=True, nullable=True)
     content_ref: Mapped[str] = mapped_column(String(120), index=True)
@@ -232,7 +232,7 @@ class AnalyticsAccountPerformance(Base):
 
     __tablename__ = "analytics_account_performance"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     account_ref: Mapped[str] = mapped_column(String(120), index=True)
     window_label: Mapped[str] = mapped_column(String(16))
@@ -260,7 +260,7 @@ class AnalyticsRetentionPoint(Base):
 
     __tablename__ = "analytics_retention_points"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     content_ref: Mapped[str] = mapped_column(String(120), index=True)
     ratio: Mapped[float] = mapped_column(Float)  # elapsed video ratio 0..1
@@ -290,7 +290,7 @@ class AnalyticsBaseline(Base):
 
     __tablename__ = "analytics_baselines"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     scope: Mapped[str] = mapped_column(String(24))
     # channel|platform|format|category|duration|age|campaign
     scope_value: Mapped[str] = mapped_column(String(120), default="")
@@ -352,7 +352,7 @@ class AnalyticsCreativeFeature(Base):
 
     __tablename__ = "analytics_creative_features"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     content_ref: Mapped[str] = mapped_column(String(120), index=True)
     feature_key: Mapped[str] = mapped_column(String(80), index=True)
@@ -376,7 +376,7 @@ class AnalyticsCreativePattern(Base):
 
     __tablename__ = "analytics_creative_patterns"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     platform: Mapped[str] = mapped_column(String(24), index=True)
     pattern_key: Mapped[str] = mapped_column(String(120))
     feature_key: Mapped[str] = mapped_column(String(80))
@@ -423,7 +423,7 @@ class AnalyticsExperimentResult(Base):
 
     __tablename__ = "analytics_experiment_results"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(String(150), primary_key=True)
     experiment_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("analytics_experiments.id"), index=True
     )
