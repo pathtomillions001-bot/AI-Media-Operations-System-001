@@ -243,6 +243,41 @@ async def list_candidates(request: Request, project_id: str) -> Response:
         )
 
 
+@router.get("/projects/{project_id}/clips")
+async def list_clips(request: Request, project_id: str) -> Response:
+    service = _service(request)
+    async with service.session_factory() as session:
+        try:
+            project = await _project(session, project_id)
+        except ShortsWorkflowError as exc:
+            return _err(exc)
+        rows = (
+            (
+                await session.execute(
+                    select(ShortClip)
+                    .where(ShortClip.short_project_id == project.id)
+                    .order_by(ShortClip.created_at)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return _data(
+            [
+                {
+                    "id": row.id,
+                    "candidate_id": row.candidate_id,
+                    "title": row.title,
+                    "status": row.status,
+                    "duration_seconds": row.duration_seconds,
+                    "integrity_status": row.integrity_status,
+                    "created_at": row.created_at,
+                }
+                for row in rows
+            ]
+        )
+
+
 @router.get("/candidates/{candidate_id}")
 async def get_candidate(request: Request, candidate_id: str) -> Response:
     service = _service(request)

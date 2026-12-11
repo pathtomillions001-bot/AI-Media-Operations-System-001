@@ -361,7 +361,7 @@ async def test_end_to_end_renders_real_vertical_mp4(
             "video_project_id": project_id,
             "title": "Vertical cut",
             "target_platforms": ["youtube_shorts"],
-            "duration_band_seconds": [1.0, 60.0],
+            "duration_band_seconds": [5.0, 60.0],
         },
         headers=admin_headers,
     )

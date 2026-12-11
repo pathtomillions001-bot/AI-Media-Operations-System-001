@@ -1,6 +1,6 @@
 # Neuro Documentary AI
 
-A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phases 1–7 are implemented:** foundations, research intelligence, human-reviewed research dossiers, durable documentary-writing operations, rights-aware visual production, gated audio mastering, and professional video editing with FFmpeg-validated documentary rendering behind explicit human approvals. Nothing is published, uploaded, or distributed by the system.
+A responsible AI documentary research and operations system focused on history, geopolitics, and world affairs. **Phases 1–8 are implemented:** foundations, research intelligence, human-reviewed research dossiers, durable documentary-writing operations, rights-aware visual production, gated audio mastering, professional video editing with FFmpeg-validated documentary rendering, and short-form vertical content production (discovery → story → platform strategy → vertical adaptation → render → QA) behind explicit human approvals. Nothing is published, uploaded, or distributed by the system.
 
 ## Current capabilities
 
@@ -14,10 +14,11 @@ A responsible AI documentary research and operations system focused on history, 
 - Phase 5 Visual Production Studio: rights-aware asset planning, style versions, render jobs with cancellation/retry, human asset review, and quality reports.
 - Phase 6 Audio Production Studio: narration preparation/generation gates, voice audition, cues, stems, loudness-controlled mixing with human listening review, and rights records.
 - Phase 7 Video Editing Studio: eight-agent LangGraph editing orchestration, frame-accurate non-destructive timelines with immutable versions, readiness blocking across Phases 4–6, FFmpeg-first rendering (validated argument arrays/filter graphs, proxy→final profiles, chapters + SRT/VTT subtitles), a separate leased render worker with cancel/retry/crash recovery, delivery packaging, and explicit human final approval.
+- Phase 8 Short-Form Production Studio: eight-agent LangGraph short-form workflow (opportunity discovery with explainable weighted scoring, claim-traceable mini-documentary storytelling with ≥5 verified hooks, versioned platform profiles with documented specs, real 9:16 adaptation — smart-crop/blur/stacked/PiP/label-preserving re-render —, audio/subtitle mastering from real timings, Phase 7 FFmpeg-based vertical rendering with ffprobe+decode validation, and five-dimension QA that can reject), a leased short-form render worker, and a nine-screen Short-Form Studio; no publishing or uploads.
 - Separate long-running intelligence, audio, and video render workers; migrations managed by Alembic.
 - Docker Compose development stack and Railway service configurations for the web, API, and worker, alongside Railway PostgreSQL/Redis services.
 
-**Not included:** automated certification of historical truth, publishing, uploads, growth analytics, or vertical (TikTok/Reels) reframing. Phase 2 scores/proposals, Phase 3 readiness gates, and Phase 4 integrity checks are decision support and process controls—not verified truth or platform-wide audience estimates. Phase 4 produces writing drafts only; human editors must review sources, claims, rights, and qualifications.
+**Not included:** automated certification of historical truth, publishing, uploads, or growth analytics. Vertical (TikTok/Reels) reframing exists in Phase 8 as **local production only** — nothing is ever posted to a platform. Phase 2 scores/proposals, Phase 3 readiness gates, and Phase 4 integrity checks are decision support and process controls—not verified truth or platform-wide audience estimates. Phase 4 produces writing drafts only; human editors must review sources, claims, rights, and qualifications.
 
 ## Railway-first deployment
 
@@ -54,6 +55,7 @@ apps/
     app/storytelling/    # Phase 4 research-to-narrative agents and script workflow
     app/models/          # foundation, intelligence, storytelling, visual, audio, and video tables
     app/video/           # Phase 7 timeline model, FFmpeg processing, agents, worker, storage
+    app/shorts/          # Phase 8 short-form agents, vertical rendering, QA, worker
     app/services/        # activity, readiness and LLM provider routing
     alembic/             # authoritative versioned schema migrations
     tests/               # pytest suite with mocked providers and SQLite test DB
@@ -147,5 +149,6 @@ The suite uses deterministic mocks, SQLite, and fake Redis where appropriate. It
 - [Phase 3 research dossier implementation](docs/PHASE_3_IMPLEMENTATION.md)
 - [Phase 4 documentary-writing implementation](docs/PHASE_4_IMPLEMENTATION.md)
 - [Phase 7 video editing implementation](docs/PHASE_7_IMPLEMENTATION.md)
+- [Phase 8 short-form production implementation](docs/PHASE_8_IMPLEMENTATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)

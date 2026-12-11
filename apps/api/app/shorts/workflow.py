@@ -1087,6 +1087,9 @@ async def node_discovery(state: ShortsState, *, ctx: GraphContext) -> ShortsStat
             for row in rows
         }
         state["candidate_rows"] = {row.title: str(row.id) for row in rows}
+        # Explicit choice: the highest-scoring candidate (discover_opportunities
+        # returns score-sorted rows). Never rely on unordered SELECT order.
+        state["chosen_label"] = rows[0].title if rows else ""
     return state
 
 
@@ -1103,7 +1106,9 @@ async def node_storytelling(state: ShortsState, *, ctx: GraphContext) -> ShortsS
         service = _service(ctx)
         rows = (
             await session.scalars(
-                select(ShortClipCandidate).where(ShortClipCandidate.short_project_id == project.id)
+                select(ShortClipCandidate)
+                .where(ShortClipCandidate.short_project_id == project.id)
+                .order_by(ShortClipCandidate.opportunity_score.desc(), ShortClipCandidate.title)
             )
         ).all()
         state["stories"] = await service.run_storytelling(session, project, rows)

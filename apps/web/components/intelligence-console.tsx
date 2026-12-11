@@ -26,6 +26,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Scissors,
   Search,
   Settings2,
   ShieldCheck,
@@ -69,6 +70,7 @@ import {
 import AudioProductionStudio from "@/components/audio-production-studio";
 import ResearchStudio from "@/components/research-studio";
 import ScriptStudio from "@/components/script-studio";
+import ShortFormStudio from "@/components/short-form-studio";
 import VideoEditingStudio from "@/components/video-editing-studio";
 import VisualProductionStudio from "@/components/visual-production-studio";
 import type {
@@ -97,6 +99,7 @@ const navigation = [
   { section: "visuals", name: "Visual Production Studio", icon: Film },
   { section: "audio", name: "Audio Production Studio", icon: AudioLines },
   { section: "video", name: "Video Editing Studio", icon: Play },
+  { section: "shorts", name: "Short-Form Studio", icon: Scissors },
   { section: "runs", name: "Discovery Runs", icon: Activity },
   { section: "settings", name: "Intelligence Settings", icon: Settings2 },
 ] as const;
@@ -141,6 +144,11 @@ const sectionMeta: Record<IntelligenceSection, { title: string; description: str
     title: "Video Editing Studio",
     description:
       "Assemble frame-accurate documentary timelines, render with validated FFmpeg pipelines, and keep final approval strictly human.",
+  },
+  shorts: {
+    title: "Short-Form Production Studio",
+    description:
+      "Discover, script, adapt, render, and review vertical cuts of completed documentaries — publishing stays out of scope.",
   },
   runs: {
     title: "Discovery Runs",
@@ -240,11 +248,14 @@ function AppShell({
 }) {
   const meta = sectionMeta[section];
   const isVideo = section === "video";
+  const isShorts = section === "shorts";
   const isAudio = section === "audio";
   const isScripts = section === "scripts";
   const isResearch = section === "research";
-  const phaseMark = isVideo
-    ? "PHASE 07 · VIDEO EDITING"
+  const phaseMark = isShorts
+    ? "PHASE 08 · SHORT-FORM PRODUCTION"
+    : isVideo
+      ? "PHASE 07 · VIDEO EDITING"
     : isAudio
       ? "PHASE 06 · AUDIO PRODUCTION"
     : isScripts
@@ -252,8 +263,10 @@ function AppShell({
       : isResearch
         ? "PHASE 03 · RESEARCH"
         : "PHASE 02 · INTELLIGENCE";
-  const environmentTag = isVideo
-    ? "PHASE 07 VIDEO EDITING"
+  const environmentTag = isShorts
+    ? "PHASE 08 SHORT-FORM"
+    : isVideo
+      ? "PHASE 07 VIDEO EDITING"
     : isAudio
       ? "PHASE 06 AUDIO PRODUCTION"
     : isScripts
@@ -261,8 +274,10 @@ function AppShell({
       : isResearch
         ? "PHASE 03 RESEARCH"
         : "INTELLIGENCE DEPARTMENT";
-  const departmentEyebrow = isVideo
-    ? "VIDEO EDITING DEPARTMENT"
+  const departmentEyebrow = isShorts
+    ? "SHORT-FORM CONTENT DEPARTMENT"
+    : isVideo
+      ? "VIDEO EDITING DEPARTMENT"
     : isAudio
       ? "AUDIO PRODUCTION DEPARTMENT"
     : isScripts
@@ -270,15 +285,19 @@ function AppShell({
       : isResearch
         ? "RESEARCH DEPARTMENT"
         : "INTELLIGENCE DEPARTMENT";
-  const reviewState = isVideo
+  const reviewState = isShorts
     ? "Human approval required"
+    : isVideo
+      ? "Human approval required"
     : isAudio
       ? "Human listening required"
     : isScripts
       ? "Human approvals required"
       : "Human-reviewed research";
-  const footerScope = isVideo
-    ? "PHASE 07 · NO PUBLISHING, UPLOADS, OR VERTICAL REFRAMING"
+  const footerScope = isShorts
+    ? "PHASE 08 · NO PUBLISHING, UPLOADING, OR SCHEDULING"
+    : isVideo
+      ? "PHASE 07 · NO PUBLISHING, UPLOADS, OR VERTICAL REFRAMING"
     : isAudio
       ? "PHASE 06 · GENERATION IS OPT-IN AND RIGHTS-GATED"
     : isScripts
@@ -1620,6 +1639,7 @@ export default function IntelligenceConsole({ section }: { section: string }) {
       {currentSection === "visuals" ? <VisualProductionStudio /> : null}
       {currentSection === "audio" ? <AudioProductionStudio /> : null}
       {currentSection === "video" ? <VideoEditingStudio /> : null}
+      {currentSection === "shorts" ? <ShortFormStudio /> : null}
       {currentSection === "runs" ? <DiscoveryRuns /> : null}
       {currentSection === "settings" ? <IntelligenceSettings /> : null}
     </AppShell>

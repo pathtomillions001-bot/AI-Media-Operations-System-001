@@ -1924,3 +1924,228 @@ export interface VideoSnapshot {
   agent_analysis: VideoAnalysisResult | null;
   capabilities: Record<string, unknown>;
 }
+
+// ------------------------------------------------------ Phase 8 short-form
+// Short-form content production department (vertical cuts of approved
+// Phase 7 documentaries). Publishing/upload/scheduling deliberately absent.
+
+export interface ShortsProject {
+  id: string;
+  video_project_id: string;
+  title: string;
+  status: string;
+  config: {
+    target_platforms?: string[];
+    duration_band_seconds?: number[];
+    scoring_weights?: Record<string, number>;
+    candidate_count?: number;
+  };
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ShortsReadinessItem {
+  id: string;
+  label: string;
+  status: string;
+  detail: string;
+  blocking: boolean;
+}
+
+export interface ShortsCandidate {
+  id: string;
+  title: string;
+  status: string;
+  score: number;
+  scores: Record<string, number>;
+  rationale: string[];
+  claim_ids: string[];
+  hook_concept: string;
+  start_frame: number;
+  end_frame: number;
+  duration_seconds: number;
+  chapter: string;
+  boundary: string;
+}
+
+export interface ShortsHook {
+  text: string;
+  source: string;
+  quote_verified: boolean;
+}
+
+export interface ShortsStoryBeat {
+  key: string;
+  text: string;
+  sentence_indexes: number[];
+  claim_ids: string[];
+}
+
+export interface ShortsNarrationUnit {
+  text: string;
+  source_sentence_index: number;
+  beat: string;
+  claim_ids: string[];
+  source: string;
+}
+
+export interface ShortsStory {
+  version: number;
+  structure: { beats?: ShortsStoryBeat[] };
+  hooks: ShortsHook[];
+  selected_hook_id: string | null;
+  narration_text: string;
+  narration_sentences: ShortsNarrationUnit[];
+  traceability: Record<string, unknown>;
+  runtime_target_band: string;
+  status: string;
+}
+
+export interface ShortsPlatformProfile {
+  platform_key: string;
+  name: string;
+  spec: Record<string, unknown>;
+  documentation_url: string;
+  last_verified: string;
+  spec_version: number;
+  is_builtin: boolean;
+  warnings: string[];
+}
+
+export interface ShortsPlatformCopy {
+  platform_key: string;
+  title: string;
+  caption: string;
+  hashtags: string[];
+  cta: string;
+  reuse_reason: string;
+}
+
+export interface ShortsValidationIssue {
+  code: string;
+  severity: "blocking" | "warning";
+  detail: string;
+  profile_key: string;
+}
+
+export interface ShortsStrategy {
+  profiles: { platform_key: string; name: string; spec_version: number; documentation_url: string; last_verified: string }[];
+  copies: ShortsPlatformCopy[];
+  issues: ShortsValidationIssue[];
+  blocking: number;
+}
+
+export interface ShortsAdaptation {
+  strategy: string;
+  reason: string;
+  analysis: {
+    kind: string;
+    confidence: number;
+    reasons: string[];
+    focal_keyframes: { time_seconds: number; x_norm: number; y_norm: number }[];
+    labels: { x_norm: number; y_norm: number; w_norm: number; h_norm: number }[];
+    letterbox: string[];
+  };
+  crop_segments: [number, number, number, number][];
+  focal_x_norm: number;
+  focal_y_norm: number;
+}
+
+export interface ShortsCaption {
+  id: string;
+  start_frame: number;
+  end_frame: number;
+  text: string;
+  source: string;
+  order_index: number;
+}
+
+export interface ShortsRenderJob {
+  id: string;
+  status: string;
+  progress: number;
+  attempts: number;
+  max_attempts: number;
+  cancel_requested: boolean;
+  error_code: string | null;
+  error_message: string | null;
+  config: { label?: string; mode?: string };
+  requested_by: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface ShortsRenderOutcome {
+  video_path: string;
+  probe: {
+    video: {
+      codec: string;
+      width: number;
+      height: number;
+      fps: number;
+      duration_seconds: number;
+    };
+    audio: { codec: string; sample_rate?: number };
+  };
+  decode: Record<string, unknown>;
+  package?: Record<string, unknown>;
+  warnings: string[];
+}
+
+export interface ShortsPipelineResult {
+  project_id: string;
+  chosen_label: string | null;
+  candidates: string[];
+  qa: Record<string, ShortsQaResult>;
+  renders: Record<string, ShortsRenderOutcome>;
+}
+
+export interface ShortsQaFinding {
+  code: string;
+  severity: string;
+  category: string;
+  message: string;
+}
+
+export interface ShortsQaResult {
+  verdict: string;
+  findings: ShortsQaFinding[];
+  checks: Record<string, unknown>;
+  blocking: number;
+}
+
+export interface ShortsQaReport {
+  report: {
+    id: string;
+    status: string;
+    score: number;
+    summary: string;
+    checks: Record<string, unknown>;
+    reviewer_type: string;
+    created_at: string;
+  } | null;
+  findings: ShortsQaFinding[];
+}
+
+export interface ShortsAsset {
+  id: string;
+  kind: string;
+  content_type: string;
+  validated: boolean;
+  size_bytes: number;
+  sha256: string;
+}
+
+export interface ShortsRun {
+  id: string;
+  status: string;
+  config: Record<string, unknown>;
+  weights: Record<string, number>;
+  candidate_count: number;
+  error: { code: string; message: string } | null;
+  created_at: string;
+  completed_at: string | null;
+  nodes: string[];
+}
