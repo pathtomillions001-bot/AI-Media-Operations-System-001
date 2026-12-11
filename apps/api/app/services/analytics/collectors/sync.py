@@ -251,6 +251,17 @@ class AnalyticsCollector:
                 settings=settings,
             )
             run.items_normalised = normalised
+            from app.services.analytics.aggregation import aggregate_window
+
+            await aggregate_window(
+                self._session,
+                platform=platform,
+                window_label="7d",
+                window_start=window_start,
+                window_end=window_end,
+                settings=settings,
+                sync_run_id=run.id,
+            )
             run.warnings = warnings + [
                 {"stage": "retention_points", "count": retention_count}
             ]
