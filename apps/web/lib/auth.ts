@@ -57,3 +57,13 @@ export function passwordMatches(candidate: string): boolean {
     .digest();
   return timingSafeEqual(candidateHash, configuredHash);
 }
+
+export function isTrustedOrigin(origin: string | null, host: string | null): boolean {
+  if (!origin) return true;
+  if (!host) return false;
+  try {
+    return new URL(origin).host.toLowerCase() === host.trim().toLowerCase();
+  } catch {
+    return false;
+  }
+}

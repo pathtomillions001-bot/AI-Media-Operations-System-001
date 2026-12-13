@@ -27,8 +27,7 @@ services:
 
   migrate:
     build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+      context: apps/api
     command: ["alembic", "upgrade", "head"]
     environment: &backend_environment
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -46,9 +45,13 @@ services:
       LLM_REQUEST_TIMEOUT: ${LLM_REQUEST_TIMEOUT:-30}
       LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-1}
       LLM_RETRY_BACKOFF_SECONDS: ${LLM_RETRY_BACKOFF_SECONDS:-0.25}
+      LLM_SECONDARY_PROVIDER: ${LLM_SECONDARY_PROVIDER:-none}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
@@ -82,6 +85,9 @@ services:
       TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-}
       VISUAL_STORAGE_ROOT: /data/visual-assets
+      AUDIO_STORAGE_ROOT: /data/audio-assets
+      VIDEO_STORAGE_ROOT: /data/video-outputs
+      SHORTS_STORAGE_ROOT: /data/shorts
       VISUAL_S3_ENDPOINT_URL: ${VISUAL_S3_ENDPOINT_URL:-}
       VISUAL_S3_BUCKET: ${VISUAL_S3_BUCKET:-}
       VISUAL_S3_REGION: ${VISUAL_S3_REGION:-us-east-1}
@@ -109,6 +115,11 @@ services:
       VISUAL_MANIM_EXECUTABLE: ${VISUAL_MANIM_EXECUTABLE:-manim}
       VISUAL_FFMPEG_EXECUTABLE: ${VISUAL_FFMPEG_EXECUTABLE:-ffmpeg}
       VISUAL_SMITHSONIAN_ENABLED: ${VISUAL_SMITHSONIAN_ENABLED:-false}
+      AUDIO_WORKER_ENABLED: ${AUDIO_WORKER_ENABLED:-false}
+      VIDEO_WORKER_ENABLED: ${VIDEO_WORKER_ENABLED:-false}
+      SHORTS_WORKER_ENABLED: ${SHORTS_WORKER_ENABLED:-false}
+      PUBLISHING_WORKER_ENABLED: ${PUBLISHING_WORKER_ENABLED:-false}
+      ANALYTICS_WORKER_ENABLED: ${ANALYTICS_WORKER_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -116,13 +127,15 @@ services:
 
   api:
     build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+      context: apps/api
     environment: *backend_environment
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
       - visual_assets:/data/visual-assets
+      - audio_assets:/data/audio-assets
+      - video_assets:/data/video-outputs
+      - shorts_assets:/data/shorts
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -144,8 +157,7 @@ services:
 
   intelligence-worker:
     build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+      context: apps/api
     command: ["python", "-m", "app.intelligence.worker"]
     environment: *backend_environment
     depends_on:
@@ -157,8 +169,7 @@ services:
 
   visual-render-worker:
     build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+      context: apps/api
     command: ["python", "-m", "app.visual.worker"]
     environment: *backend_environment
     volumes:
@@ -172,8 +183,7 @@ services:
 
   web:
     build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+      context: apps/web
       target: development
     command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
     environment:
@@ -202,3 +212,6 @@ services:
 volumes:
   postgres_data:
   visual_assets:
+  audio_assets:
+  video_assets:
+  shorts_assets:

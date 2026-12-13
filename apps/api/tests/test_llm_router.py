@@ -206,3 +206,119 @@ async def test_invalid_primary_structured_output_does_not_trigger_fallback() -> 
         await router.generate(request(Outline))
     assert error.value.primary_error.category == ErrorCategory.STRUCTURED_OUTPUT_INVALID
     assert fallback.calls == []
+
+
+def chain_registry(
+    primary_behavior=None, secondary_behavior=None, fallback_behavior=None
+) -> tuple[ProviderRegistry, FakeProvider, FakeProvider, FakeProvider]:
+    primary = FakeProvider("openai", "openai-model", behavior=primary_behavior)
+    secondary = FakeProvider("gemini", "gemini-model", behavior=secondary_behavior)
+    fallback = FakeProvider("ollama", "ollama-model", behavior=fallback_behavior)
+    registry_value = ProviderRegistry(
+        providers={"openai": primary, "gemini": secondary, "ollama": fallback},
+        primary_provider="openai",
+        fallback_provider="ollama",
+        fallback_enabled=True,
+        secondary_provider="gemini",
+    )
+    return registry_value, primary, secondary, fallback
+
+
+@pytest.mark.asyncio
+async def test_primary_failure_routes_to_secondary_before_fallback() -> None:
+    def fail(_: LLMRequest) -> ProviderError:
+        return ProviderError("openai", ErrorCategory.TIMEOUT)
+
+    registry_value, primary, secondary, fallback = chain_registry(fail)
+    router = LLMRouter(registry=registry_value, max_retries=0, retry_backoff_seconds=0)
+
+    result = await router.generate(request())
+
+    assert result.provider == "gemini"
+    assert result.fallback_used is True
+    assert len(primary.calls) == 1
+    assert len(secondary.calls) == 1
+    assert fallback.calls == []
+
+
+@pytest.mark.asyncio
+async def test_primary_and_secondary_failures_reach_fallback() -> None:
+    def fail(_: LLMRequest) -> ProviderError:
+        return ProviderError("openai", ErrorCategory.SERVICE_UNAVAILABLE)
+
+    def fail_gemini(_: LLMRequest) -> ProviderError:
+        return ProviderError("gemini", ErrorCategory.TIMEOUT)
+
+    registry_value, primary, secondary, fallback = chain_registry(fail, fail_gemini)
+    router = LLMRouter(registry=registry_value, max_retries=0, retry_backoff_seconds=0)
+
+    result = await router.generate(request())
+
+    assert result.provider == "ollama"
+    assert result.fallback_used is True
+    assert len(primary.calls) == 1
+    assert len(secondary.calls) == 1
+    assert len(fallback.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_all_three_failures_report_honestly() -> None:
+    def fail(_: LLMRequest) -> ProviderError:
+        return ProviderError("openai", ErrorCategory.SERVICE_UNAVAILABLE)
+
+    def fail_gemini(_: LLMRequest) -> ProviderError:
+        return ProviderError("gemini", ErrorCategory.NETWORK)
+
+    def fail_ollama(_: LLMRequest) -> ProviderError:
+        return ProviderError("ollama", ErrorCategory.NETWORK)
+
+    registry_value, _, _, _ = chain_registry(fail, fail_gemini, fail_ollama)
+    router = LLMRouter(registry=registry_value, max_retries=0, retry_backoff_seconds=0)
+
+    with pytest.raises(LLMRouterError) as error:
+        await router.generate(request())
+    assert error.value.fallback_attempted is True
+    assert error.value.primary_error.category == ErrorCategory.SERVICE_UNAVAILABLE
+    assert error.value.fallback_error is not None
+    assert error.value.fallback_error.category == ErrorCategory.NETWORK
+
+
+@pytest.mark.asyncio
+async def test_non_eligible_secondary_error_stops_the_chain() -> None:
+    def fail(_: LLMRequest) -> ProviderError:
+        return ProviderError("openai", ErrorCategory.TIMEOUT)
+
+    def fail_auth(_: LLMRequest) -> ProviderError:
+        return ProviderError("gemini", ErrorCategory.AUTHENTICATION)
+
+    registry_value, primary, secondary, fallback = chain_registry(fail, fail_auth)
+    router = LLMRouter(registry=registry_value, max_retries=0, retry_backoff_seconds=0)
+
+    with pytest.raises(LLMRouterError) as error:
+        await router.generate(request())
+    assert error.value.fallback_attempted is True
+    assert error.value.fallback_error is not None
+    assert error.value.fallback_error.category == ErrorCategory.AUTHENTICATION
+    assert fallback.calls == []
+    assert len(secondary.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_unconfigured_primary_routes_to_secondary() -> None:
+    primary = FakeProvider("openai", "", configured=False)
+    secondary = FakeProvider("gemini", "gemini-model")
+    fallback = FakeProvider("ollama", "ollama-model")
+    registry_value = ProviderRegistry(
+        providers={"openai": primary, "gemini": secondary, "ollama": fallback},
+        primary_provider="openai",
+        fallback_provider="ollama",
+        fallback_enabled=True,
+        secondary_provider="gemini",
+    )
+    router = LLMRouter(registry=registry_value, max_retries=0, retry_backoff_seconds=0)
+
+    result = await router.generate(request())
+
+    assert result.provider == "gemini"
+    assert result.fallback_used is True
+    assert fallback.calls == []

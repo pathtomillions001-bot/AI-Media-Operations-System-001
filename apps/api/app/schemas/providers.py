@@ -21,7 +21,7 @@ class ProviderHealthSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     provider: ProviderName
-    role: Literal["primary", "fallback", "standby", "primary_and_fallback"]
+    role: Literal["primary", "secondary", "fallback", "standby", "primary_and_fallback"]
     configuration_status: ConfigurationStatus
     availability_status: AvailabilityStatus
     model: str | None
@@ -33,6 +33,7 @@ class ProviderHealthSchema(BaseModel):
 
 class ProvidersResponse(BaseModel):
     primary_provider: ProviderName
+    secondary_provider: ProviderName | None = None
     fallback_provider: ProviderName | None
     fallback_enabled: bool
     last_test_provider: ProviderName | None

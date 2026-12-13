@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from app.core.config import ProviderName, Settings
 from app.services.llm.base import LLMProvider
 from app.services.llm.errors import ErrorCategory, ProviderError
+from app.services.llm.gemini_provider import GeminiProvider
 from app.services.llm.ollama_provider import OllamaProvider
 from app.services.llm.openai_provider import OpenAIProvider
 
@@ -27,9 +28,11 @@ class ProviderRegistry:
         primary_provider: ProviderName,
         fallback_provider: ProviderName | None,
         fallback_enabled: bool,
+        secondary_provider: ProviderName | None = None,
     ) -> None:
         self.providers = providers
         self.primary_provider = primary_provider
+        self.secondary_provider = secondary_provider
         self.fallback_provider = fallback_provider
         self.fallback_enabled = fallback_enabled
         self.health: dict[ProviderName, ProviderHealth] = {
@@ -102,10 +105,17 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             api_key=settings.ollama_api_key,
             timeout_seconds=settings.llm_request_timeout,
         ),
+        "gemini": GeminiProvider(
+            api_key=settings.gemini_api_key,
+            model=settings.gemini_model,
+            timeout_seconds=settings.llm_request_timeout,
+            base_url=settings.gemini_base_url,
+        ),
     }
     return ProviderRegistry(
         providers=providers,
         primary_provider=settings.llm_primary_provider,
+        secondary_provider=settings.secondary_provider,
         fallback_provider=settings.fallback_provider,
         fallback_enabled=settings.llm_fallback_enabled,
     )
