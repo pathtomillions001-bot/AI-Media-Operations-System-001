@@ -149,6 +149,7 @@ function ComponentCard({
 function ProviderCard({
   provider,
   primary,
+  secondary,
   fallback,
   latestTest,
   busy,
@@ -157,6 +158,7 @@ function ProviderCard({
 }: {
   provider: ProviderStatus | undefined;
   primary: ProviderName | null;
+  secondary: ProviderName | null;
   fallback: ProviderName | null;
   latestTest: ProviderTestResult | null;
   busy: boolean;
@@ -165,11 +167,12 @@ function ProviderCard({
 }) {
   const name = provider?.provider ?? "openai";
   const isPrimary = primary !== null && name === primary;
+  const isSecondary = secondary !== null && name === secondary;
   const isFallback = fallback !== null && name === fallback;
   const configured = provider?.configuration_status === "configured";
   const availability = provider?.availability_status ?? null;
-  const Icon = name === "openai" ? Sparkles : Orbit;
-  const label = name === "openai" ? "OpenAI" : "Ollama";
+  const Icon = name === "ollama" ? Orbit : Sparkles;
+  const label = name === "openai" ? "OpenAI" : name === "gemini" ? "Gemini" : "Ollama";
   const testResult = latestTest?.provider === name ? latestTest : null;
 
   return (
@@ -180,8 +183,9 @@ function ProviderCard({
           <div className="provider-title-line">
             <h3>{label}</h3>
             {isPrimary ? <span className="role-badge primary-badge">Primary</span> : null}
+            {isSecondary ? <span className="role-badge">Secondary</span> : null}
             {isFallback ? <span className="role-badge fallback-badge">Fallback</span> : null}
-            {!isPrimary && !isFallback ? <span className="role-badge">{primary === null ? "Role unknown" : "Standby"}</span> : null}
+            {!isPrimary && !isSecondary && !isFallback ? <span className="role-badge">{primary === null ? "Role unknown" : "Standby"}</span> : null}
           </div>
           <p>{provider ? (configured ? "Credentials and model are configured" : "Configuration required before requests can run") : "Waiting for provider status data"}</p>
         </div>
@@ -429,7 +433,7 @@ export default function Dashboard() {
                 <h2 id="provider-heading">AI provider control</h2>
                 <p className="section-description">Provider availability is only confirmed after a manual test request.</p>
               </div>
-              <div className="route-chip"><span className="route-dot" />{providers ? `${providers.primary_provider} → ${providers.fallback_provider ?? "no fallback"}` : "Routing data unavailable"}</div>
+              <div className="route-chip"><span className="route-dot" />{providers ? `${providers.primary_provider}${providers.secondary_provider ? ` → ${providers.secondary_provider}` : ""} → ${providers.fallback_provider ?? "no fallback"}` : "Routing data unavailable"}</div>
             </div>
             {dashboard.providers.error && !providers ? (
               <div className="inline-error" role="alert"><AlertTriangle size={15} />{dashboard.providers.error}</div>
@@ -438,6 +442,7 @@ export default function Dashboard() {
               <ProviderCard
                 provider={providerFor("openai")}
                 primary={providers?.primary_provider ?? null}
+                secondary={providers?.secondary_provider ?? null}
                 fallback={providers ? providers.fallback_provider : null}
                 latestTest={providerTest}
                 busy={providerBusy === "openai"}
@@ -447,12 +452,25 @@ export default function Dashboard() {
               <ProviderCard
                 provider={providerFor("ollama")}
                 primary={providers?.primary_provider ?? null}
+                secondary={providers?.secondary_provider ?? null}
                 fallback={providers ? providers.fallback_provider : null}
                 latestTest={providerTest}
                 busy={providerBusy === "ollama"}
                 feedback={providerFeedback}
                 onTest={(provider) => void handleProviderTest(provider)}
               />
+              {providerFor("gemini") ? (
+                <ProviderCard
+                  provider={providerFor("gemini")}
+                  primary={providers?.primary_provider ?? null}
+                  secondary={providers?.secondary_provider ?? null}
+                  fallback={providers ? providers.fallback_provider : null}
+                  latestTest={providerTest}
+                  busy={providerBusy === "gemini"}
+                  feedback={providerFeedback}
+                  onTest={(provider) => void handleProviderTest(provider)}
+                />
+              ) : null}
             </div>
             <div className="provider-panel-footer">
               <div className="fallback-note"><ArrowDownRight size={15} /><span>{providers ? `Fallback ${providers.fallback_enabled ? "enabled" : "disabled"}. Authentication and invalid-request errors do not silently switch providers.` : "Routing policy is unavailable until the backend responds."}</span></div>

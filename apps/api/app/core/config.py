@@ -8,8 +8,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ProviderName = Literal["openai", "ollama"]
-FallbackProviderName = Literal["openai", "ollama", "none"]
+ProviderName = Literal["openai", "ollama", "gemini"]
+FallbackProviderName = Literal["openai", "ollama", "gemini", "none"]
 AudioTTSProviderName = Literal["openai", "elevenlabs", "kokoro", "none"]
 AudioMediaProviderName = Literal["elevenlabs", "none"]
 EnvironmentName = Literal["development", "test", "staging", "production"]
@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     redis_connect_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
     llm_primary_provider: ProviderName = "openai"
+    llm_secondary_provider: FallbackProviderName = "none"
     llm_fallback_provider: FallbackProviderName = "ollama"
     llm_fallback_enabled: bool = True
     llm_request_timeout: float = Field(default=30.0, gt=0, le=300)
@@ -56,6 +57,10 @@ class Settings(BaseSettings):
     ollama_base_url: str = ""
     ollama_model: str = ""
     ollama_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+
+    gemini_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    gemini_model: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
 
     diagnostic_content_logging: bool = False
 
@@ -394,8 +399,16 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "ADMIN_API_TOKEN must contain at least 32 characters in production"
                 )
-        if self.llm_fallback_provider == self.llm_primary_provider:
-            raise ValueError("LLM_FALLBACK_PROVIDER must differ from LLM_PRIMARY_PROVIDER")
+        chain = [self.llm_primary_provider]
+        if self.llm_secondary_provider != "none":
+            chain.append(self.llm_secondary_provider)
+        if self.llm_fallback_provider != "none":
+            chain.append(self.llm_fallback_provider)
+        if len(set(chain)) != len(chain):
+            raise ValueError(
+                "LLM_PRIMARY_PROVIDER, LLM_SECONDARY_PROVIDER, and LLM_FALLBACK_PROVIDER "
+                "must be distinct"
+            )
         return self
 
     @property
@@ -414,6 +427,12 @@ class Settings(BaseSettings):
         if self.llm_fallback_provider == "none":
             return None
         return self.llm_fallback_provider
+
+    @property
+    def secondary_provider(self) -> ProviderName | None:
+        if self.llm_secondary_provider == "none":
+            return None
+        return self.llm_secondary_provider
 
     @property
     def is_production(self) -> bool:

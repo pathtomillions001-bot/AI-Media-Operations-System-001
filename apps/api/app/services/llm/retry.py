@@ -39,51 +39,40 @@ class LLMRouter:
         self.attempt_recorder = attempt_recorder
 
     async def generate(self, request: LLMRequest) -> LLMResponse:
-        primary_name = self.registry.primary_provider
-        primary = self.registry.providers[primary_name]
-        try:
-            return await self._generate_with_retries(
-                primary,
-                request,
-                fallback_used=False,
-            )
-        except ProviderError as primary_error:
-            fallback_name = self.registry.fallback_provider
-            can_fail_over = primary_error.retryable or (
-                primary_error.category == ErrorCategory.NOT_CONFIGURED
-            )
-            if (
-                not self.registry.fallback_enabled
-                or fallback_name is None
-                or fallback_name == primary_name
-                or not can_fail_over
-            ):
-                raise LLMRouterError(primary_error) from None
+        chain: list[ProviderName] = [self.registry.primary_provider]
+        if self.registry.secondary_provider is not None:
+            chain.append(self.registry.secondary_provider)
+        if self.registry.fallback_enabled and self.registry.fallback_provider is not None:
+            chain.append(self.registry.fallback_provider)
+        # Deduplicate while preserving the configured order (guards direct registry misuse).
+        chain = list(dict.fromkeys(chain))
 
-            fallback = self.registry.providers[fallback_name]
+        errors: list[ProviderError] = []
+        for position, provider_name in enumerate(chain):
+            provider = self.registry.providers[provider_name]
             try:
-                result = await self._generate_with_retries(
-                    fallback,
+                return await self._generate_with_retries(
+                    provider,
                     request,
-                    fallback_used=True,
+                    fallback_used=position > 0,
                 )
-            except ProviderError as fallback_error:
-                raise LLMRouterError(
-                    primary_error,
-                    fallback_error,
-                    fallback_attempted=True,
-                ) from None
-            return LLMResponse(
-                content=result.content,
-                provider=result.provider,
-                model=result.model,
-                duration_ms=result.duration_ms,
-                fallback_used=True,
-                request_id=request.request_id,
-                structured_output=result.structured_output,
-                input_tokens=result.input_tokens,
-                output_tokens=result.output_tokens,
-            )
+            except ProviderError as provider_error:
+                errors.append(provider_error)
+                can_fail_over = provider_error.retryable or (
+                    provider_error.category == ErrorCategory.NOT_CONFIGURED
+                )
+                is_last = position == len(chain) - 1
+                if is_last or not can_fail_over:
+                    if len(errors) == 1:
+                        raise LLMRouterError(provider_error) from None
+                    raise LLMRouterError(
+                        errors[0],
+                        provider_error,
+                        fallback_attempted=True,
+                    ) from None
+        raise LLMRouterError(
+            ProviderError(self.registry.primary_provider, ErrorCategory.UNKNOWN, retryable=False)
+        ) from None
 
     async def _generate_with_retries(
         self,

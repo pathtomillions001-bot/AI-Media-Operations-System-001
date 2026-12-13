@@ -68,3 +68,35 @@ def test_retry_and_timeout_settings_have_bounded_ranges() -> None:
         Settings(llm_request_timeout=0, _env_file=None)
     with pytest.raises(ValidationError):
         Settings(database_pool_size=0, _env_file=None)
+
+
+def test_three_slot_llm_chain_loads_from_environment(monkeypatch) -> None:
+    monkeypatch.setenv("LLM_PRIMARY_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_SECONDARY_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_FALLBACK_PROVIDER", "ollama")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-secret")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-model")
+    settings = Settings(_env_file=None)
+
+    assert settings.secondary_provider == "gemini"
+    assert settings.fallback_provider == "ollama"
+    assert settings.gemini_api_key.get_secret_value() == "gemini-secret"
+    assert settings.gemini_model == "gemini-model"
+    assert "gemini-secret" not in repr(settings.gemini_api_key)
+
+
+def test_llm_chain_slots_must_be_distinct() -> None:
+    with pytest.raises(ValidationError, match="distinct"):
+        Settings(
+            llm_primary_provider="openai",
+            llm_secondary_provider="openai",
+            llm_fallback_provider="ollama",
+            _env_file=None,
+        )
+    with pytest.raises(ValidationError, match="distinct"):
+        Settings(
+            llm_primary_provider="openai",
+            llm_secondary_provider="gemini",
+            llm_fallback_provider="gemini",
+            _env_file=None,
+        )

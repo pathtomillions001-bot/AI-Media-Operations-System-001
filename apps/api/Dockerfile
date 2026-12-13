@@ -16,12 +16,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN addgroup --system app && adduser --system --ingroup app app
-COPY apps/api/requirements.lock /tmp/requirements.lock
+COPY requirements.lock /tmp/requirements.lock
 RUN python -m pip install --upgrade pip && python -m pip install -r /tmp/requirements.lock
 
-COPY apps/api/app ./app
-COPY apps/api/alembic ./alembic
-COPY apps/api/alembic.ini ./alembic.ini
+COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini ./alembic.ini
 
 USER app
 EXPOSE 8000

@@ -28,6 +28,11 @@ class ProviderMonitoringService:
                 role = "primary_and_fallback"
             elif name == self.registry.primary_provider:
                 role = "primary"
+            elif (
+                self.registry.secondary_provider is not None
+                and name == self.registry.secondary_provider
+            ):
+                role = "secondary"
             elif name == self.registry.fallback_provider:
                 role = "fallback"
             else:
@@ -48,6 +53,7 @@ class ProviderMonitoringService:
             )
         return ProvidersResponse(
             primary_provider=self.registry.primary_provider,
+            secondary_provider=self.registry.secondary_provider,
             fallback_provider=self.registry.fallback_provider,
             fallback_enabled=self.registry.fallback_enabled,
             last_test_provider=self.registry.last_test_provider,

@@ -1,4 +1,4 @@
-export type ProviderName = "openai" | "ollama";
+export type ProviderName = "openai" | "ollama" | "gemini";
 export type ComponentStatus = "available" | "unavailable";
 export type ProviderAvailability =
   | "not_configured"
@@ -33,7 +33,7 @@ export interface SystemOverview {
 
 export interface ProviderStatus {
   provider: ProviderName;
-  role: "primary" | "fallback" | "primary_and_fallback" | "standby";
+  role: "primary" | "secondary" | "fallback" | "primary_and_fallback" | "standby";
   configuration_status: "configured" | "not_configured";
   availability_status: ProviderAvailability;
   model: string | null;
@@ -45,6 +45,7 @@ export interface ProviderStatus {
 
 export interface ProvidersResponse {
   primary_provider: ProviderName;
+  secondary_provider?: ProviderName | null;
   fallback_provider: ProviderName | null;
   fallback_enabled: boolean;
   last_test_provider: ProviderName | null;

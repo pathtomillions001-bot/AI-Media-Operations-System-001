@@ -5,6 +5,7 @@ import {
   dashboardAuthConfigured,
   dashboardAuthRequired,
   isDashboardSessionValid,
+  isTrustedOrigin,
   passwordMatches,
 } from "@/lib/auth";
 
@@ -37,5 +38,22 @@ describe("dashboard session protection", () => {
     expect(dashboardAuthRequired()).toBe(true);
     expect(dashboardAuthConfigured()).toBe(false);
     expect(isDashboardSessionValid(undefined)).toBe(false);
+  });
+});
+
+describe("login origin checks", () => {
+  it("accepts same-host origins and requests without an origin", () => {
+    expect(isTrustedOrigin("http://localhost:3000", "localhost:3000")).toBe(true);
+    expect(isTrustedOrigin("https://app.example.railway.app", "app.example.railway.app")).toBe(
+      true,
+    );
+    expect(isTrustedOrigin(null, "localhost:3000")).toBe(true);
+  });
+
+  it("rejects cross-host origins, port mismatches, malformed URLs, and missing hosts", () => {
+    expect(isTrustedOrigin("http://evil.example", "localhost:3000")).toBe(false);
+    expect(isTrustedOrigin("http://localhost:3001", "localhost:3000")).toBe(false);
+    expect(isTrustedOrigin("not-a-url", "localhost:3000")).toBe(false);
+    expect(isTrustedOrigin("http://localhost:3000", null)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import cast
+from typing import cast, get_args
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi import status as http_status
@@ -25,7 +25,7 @@ async def test_provider(
     request: Request,
     response: Response,
 ) -> ProviderTestResponse:
-    if provider not in {"openai", "ollama"}:
+    if provider not in set(get_args(ProviderName)):
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
             detail={

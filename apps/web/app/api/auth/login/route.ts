@@ -5,6 +5,7 @@ import {
   createDashboardSession,
   dashboardAuthConfigured,
   dashboardAuthRequired,
+  isTrustedOrigin,
   passwordMatches,
   SESSION_COOKIE_NAME,
 } from "@/lib/auth";
@@ -13,11 +14,8 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const origin = request.headers.get("origin");
-  try {
-    if (origin && new URL(origin).origin !== request.nextUrl.origin) {
-      return NextResponse.json({ error: "Request origin was rejected." }, { status: 403 });
-    }
-  } catch {
+  const host = request.headers.get("host") ?? request.nextUrl.host;
+  if (!isTrustedOrigin(origin, host)) {
     return NextResponse.json({ error: "Request origin was rejected." }, { status: 403 });
   }
 
