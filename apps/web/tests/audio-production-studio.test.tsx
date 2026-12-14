@@ -177,7 +177,7 @@ const audioStatus: AudioStatusResponse = {
     openai_tts: {
       configured: true,
       model_id: "gpt-4o-mini-tts",
-      capabilities: ["tts"],
+      capabilities: { tts: true },
       health_status: "configured_not_live_tested",
       last_success_at: null,
       last_error_category: null,

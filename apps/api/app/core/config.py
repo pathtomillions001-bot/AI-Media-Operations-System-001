@@ -10,8 +10,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ProviderName = Literal["openai", "ollama", "gemini"]
 FallbackProviderName = Literal["openai", "ollama", "gemini", "none"]
-AudioTTSProviderName = Literal["openai", "elevenlabs", "kokoro", "none"]
-AudioMediaProviderName = Literal["elevenlabs", "none"]
+AudioTTSProviderName = Literal["openai", "elevenlabs", "kokoro", "voicestudio", "none"]
+AudioMediaProviderName = Literal["elevenlabs", "openverse", "earshot", "none"]
 EnvironmentName = Literal["development", "test", "staging", "production"]
 
 
@@ -156,6 +156,21 @@ class Settings(BaseSettings):
     audio_elevenlabs_tts_model: str = "eleven_multilingual_v2"
     audio_elevenlabs_music_model: str = "music_v2_5"
     audio_elevenlabs_sfx_model: str = "eleven_text_to_sound_v3"
+    # Self-hosted open audio stack: VoiceStudio (OpenAI-compatible speech server with
+    # browser voice cloning), Openverse (hosted openly-licensed media search; anonymous
+    # limits are 20 requests/min and 200/day) and earshot (local code-made sound effects).
+    audio_voicestudio_enabled: bool = False
+    audio_voicestudio_base_url: str = "http://localhost:3900/v1"
+    audio_voicestudio_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    audio_voicestudio_model: str = "tts-1"
+    audio_voicestudio_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    audio_voicestudio_max_response_bytes: int = Field(default=30_000_000, ge=1024, le=200_000_000)
+    audio_openverse_enabled: bool = False
+    audio_openverse_base_url: str = "https://api.openverse.org"
+    audio_openverse_license_filter: str = "cc0,by"
+    audio_openverse_page_size: int = Field(default=5, ge=1, le=20)
+    audio_earshot_enabled: bool = False
+    audio_earshot_timeout_seconds: float = Field(default=90, gt=0, le=600)
     audio_local_tts_provider: Literal["none", "kokoro"] = "none"
     audio_kokoro_model_path: str = ""
     audio_kokoro_voices_path: str = ""

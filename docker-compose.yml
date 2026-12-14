@@ -86,6 +86,18 @@ services:
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-}
       VISUAL_STORAGE_ROOT: /data/visual-assets
       AUDIO_STORAGE_ROOT: /data/audio-assets
+      AUDIO_PRIMARY_TTS_PROVIDER: ${AUDIO_PRIMARY_TTS_PROVIDER:-none}
+      AUDIO_SECONDARY_TTS_PROVIDER: ${AUDIO_SECONDARY_TTS_PROVIDER:-none}
+      AUDIO_MUSIC_PROVIDER: ${AUDIO_MUSIC_PROVIDER:-none}
+      AUDIO_SFX_PROVIDER: ${AUDIO_SFX_PROVIDER:-none}
+      AUDIO_GENERATION_ENABLED: ${AUDIO_GENERATION_ENABLED:-false}
+      AUDIO_VOICESTUDIO_ENABLED: ${AUDIO_VOICESTUDIO_ENABLED:-false}
+      AUDIO_VOICESTUDIO_BASE_URL: ${AUDIO_VOICESTUDIO_BASE_URL:-http://voicestudio:3900/v1}
+      AUDIO_VOICESTUDIO_API_KEY: ${VOICESTUDIO_API_KEY:-}
+      AUDIO_VOICESTUDIO_MODEL: ${AUDIO_VOICESTUDIO_MODEL:-tts-1}
+      AUDIO_OPENVERSE_ENABLED: ${AUDIO_OPENVERSE_ENABLED:-false}
+      AUDIO_OPENVERSE_LICENSE_FILTER: ${AUDIO_OPENVERSE_LICENSE_FILTER:-cc0,by}
+      AUDIO_EARSHOT_ENABLED: ${AUDIO_EARSHOT_ENABLED:-false}
       VIDEO_STORAGE_ROOT: /data/video-outputs
       SHORTS_STORAGE_ROOT: /data/shorts
       VISUAL_S3_ENDPOINT_URL: ${VISUAL_S3_ENDPOINT_URL:-}
@@ -181,6 +193,24 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  voicestudio:
+    image: ghcr.io/debpalash/voicestudio:stable
+    profiles: ["audio"]
+    environment:
+      OMNIVOICE_API_KEY: ${VOICESTUDIO_API_KEY:?Set VOICESTUDIO_API_KEY in .env}
+      OMNIVOICE_DATA_DIR: /app/omnivoice_data
+    ports:
+      - "127.0.0.1:3900:3900"
+    volumes:
+      - voicestudio_data:/app/omnivoice_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3900/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    restart: unless-stopped
+
   web:
     build:
       context: apps/web
@@ -215,3 +245,4 @@ volumes:
   audio_assets:
   video_assets:
   shorts_assets:
+  voicestudio_data:

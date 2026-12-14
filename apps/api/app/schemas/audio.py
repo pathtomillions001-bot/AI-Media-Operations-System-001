@@ -114,6 +114,9 @@ class VoiceCandidateIn(BaseModel):
     accent: str = Field(default="unspecified", max_length=120)
     direction: str = Field(default="", max_length=2000)
     rights_details: dict[str, Any] = Field(default_factory=dict)
+    is_cloned: bool = False
+    consent_documented: bool = False
+    likeness_rights_documented: bool = False
 
 
 class VoiceAuditionIn(BaseModel):

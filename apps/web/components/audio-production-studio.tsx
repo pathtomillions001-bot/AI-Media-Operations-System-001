@@ -165,6 +165,7 @@ export default function AudioProductionStudio() {
 
   const [stylePreferences, setStylePreferences] = useState("");
   const [voiceProvider, setVoiceProvider] = useState("");
+  const [cloneConsent, setCloneConsent] = useState(false);
   const [voices, setVoices] = useState<Array<Record<string, unknown>>>([]);
   const [voiceLoading, setVoiceLoading] = useState(false);
   const [confirmAuditionCost, setConfirmAuditionCost] = useState(false);
@@ -342,6 +343,13 @@ export default function AudioProductionStudio() {
           name: String(voice.name ?? voice.voice_id ?? "Unnamed voice"),
           language: String(voice.language ?? "en"),
           accent: String(voice.accent ?? "unspecified"),
+          ...(voiceProvider === "voicestudio"
+            ? {
+                is_cloned: true,
+                consent_documented: true,
+                likeness_rights_documented: true,
+              }
+            : {}),
         }),
       "Voice profile added as an active project profile.",
     );
@@ -537,7 +545,7 @@ export default function AudioProductionStudio() {
   }
 
   const configuredProviders = Object.entries(audioStatus?.providers ?? {}).filter(
-    ([, health]) => health.configured,
+    ([, health]) => health.configured && Boolean(health.capabilities?.tts),
   );
   const voiceProfiles = snapshot?.voice_profiles ?? [];
   const narrations = snapshot?.narrations ?? [];
@@ -763,6 +771,7 @@ export default function AudioProductionStudio() {
                         onClick={() => {
                           setVoiceProvider(name);
                           setVoices([]);
+                          setCloneConsent(false);
                         }}
                         type="button"
                       >
@@ -818,9 +827,20 @@ export default function AudioProductionStudio() {
                           >
                             Queue audition
                           </button>
+                          {voiceProvider === "voicestudio" && (
+                            <label className="audio-check">
+                              <input
+                                checked={cloneConsent}
+                                onChange={(event) => setCloneConsent(event.target.checked)}
+                                type="checkbox"
+                              />
+                              This is my own cloned voice — consent and likeness rights are
+                              documented
+                            </label>
+                          )}
                           <button
                             className="audio-text-button"
-                            disabled={busy}
+                            disabled={busy || (voiceProvider === "voicestudio" && !cloneConsent)}
                             onClick={() => void handleAddVoice(voice)}
                             type="button"
                           >
