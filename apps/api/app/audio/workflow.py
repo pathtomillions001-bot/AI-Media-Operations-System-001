@@ -118,6 +118,20 @@ def _as_json(value: Any) -> dict[str, Any]:
     return _json(value) if isinstance(value, dict) else {}
 
 
+def _default_cue_provider(settings: Settings, cue_type: str) -> str:
+    """Map the configured media providers onto the cue-provider registry keys."""
+    if cue_type == "music":
+        return {
+            "elevenlabs": "elevenlabs_music",
+            "openverse": "openverse_music",
+        }.get(settings.audio_music_provider, "elevenlabs_music")
+    return {
+        "elevenlabs": "elevenlabs_sfx",
+        "openverse": "openverse_sfx",
+        "earshot": "earshot",
+    }.get(settings.audio_sfx_provider, "elevenlabs_sfx")
+
+
 def _normalize_provider_text(value: str) -> str:
     # Never return raw provider response bodies, input text, or credentials in an error message.
     return re.sub(r"[\r\n\t]+", " ", value)[:500]
@@ -1137,7 +1151,7 @@ class AudioProductionService:
             if not cue_key or cue_key in existing_keys:
                 continue
             cue_type = str(suggestion.get("cue_type", "music"))
-            provider = "elevenlabs_music" if cue_type == "music" else "elevenlabs_sfx"
+            provider = _default_cue_provider(self.settings, cue_type)
             cue = AudioCue(
                 id=uuid.uuid4(),
                 audio_project_id=project.id,
@@ -1209,7 +1223,7 @@ class AudioProductionService:
                     "A cue must reference a scene from the linked Phase 4 script version.",
                     status_code=409,
                 )
-        default_provider = "elevenlabs_music" if cue_type == "music" else "elevenlabs_sfx"
+        default_provider = _default_cue_provider(self.settings, cue_type)
         cue = AudioCue(
             id=uuid.uuid4(),
             audio_project_id=project.id,
@@ -1457,6 +1471,9 @@ class AudioProductionService:
         accent: str = "unspecified",
         direction: str = "",
         rights_details: dict[str, Any] | None = None,
+        is_cloned: bool = False,
+        consent_documented: bool = False,
+        likeness_rights_documented: bool = False,
     ) -> AudioVoiceProfile:
         candidates = await self.get_provider_voices(provider_name, language=language)
         candidate = next((item for item in candidates if item.get("voice_id") == voice_id), None)
@@ -1478,6 +1495,9 @@ class AudioProductionService:
             provenance="provider_voice",
             rights_status="unverified",
             rights_details={**(rights_details or {}), "metadata_fit": fit},
+            is_cloned=is_cloned,
+            consent_documented=consent_documented,
+            likeness_rights_documented=likeness_rights_documented,
         )
 
     async def request_narration_generation(
@@ -2030,9 +2050,7 @@ class AudioProductionService:
             )
         if cue.cue_type != "music":
             _reject_voice_imitation(cue.prompt)
-        provider_name = cue.provider or (
-            "elevenlabs_music" if cue.cue_type == "music" else "elevenlabs_sfx"
-        )
+        provider_name = cue.provider or _default_cue_provider(self.settings, cue.cue_type)
         provider = self.providers.get(provider_name)
         if provider is None or not provider.configured or not hasattr(provider, "generate"):
             raise AudioProviderNotConfigured(
@@ -2077,9 +2095,7 @@ class AudioProductionService:
             raise AudioWorkflowError(
                 "The requested audio cue is no longer available.", status_code=409
             )
-        provider_name = cue.provider or (
-            "elevenlabs_music" if cue.cue_type == "music" else "elevenlabs_sfx"
-        )
+        provider_name = cue.provider or _default_cue_provider(self.settings, cue.cue_type)
         provider = self.providers.get(provider_name)
         if provider is None or not provider.configured:
             raise AudioProviderNotConfigured("The selected cue provider is not configured.")

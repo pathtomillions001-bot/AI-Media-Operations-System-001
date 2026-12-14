@@ -1517,7 +1517,7 @@ export interface AudioProjectSnapshot {
 export interface AudioProviderHealth {
   configured: boolean;
   model_id: string | null;
-  capabilities: string[];
+  capabilities: Record<string, boolean>;
   health_status: string;
   last_success_at: string | null;
   last_error_category: string | null;
@@ -1542,6 +1542,9 @@ export interface AudioVoiceCandidate {
   accent?: string;
   direction?: string;
   rights_details?: Record<string, unknown>;
+  is_cloned?: boolean;
+  consent_documented?: boolean;
+  likeness_rights_documented?: boolean;
 }
 
 // ------------------------------------------------------------------ Phase 7

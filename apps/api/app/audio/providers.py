@@ -7,13 +7,16 @@ import importlib.util
 import io
 import json
 import math
+import os
 import re
 import struct
+import sys
+import tempfile
 import threading
 import wave
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -103,10 +106,21 @@ class TTSProvider(Protocol):
 
 def _safe_provider_base_url(value: str) -> bool:
     parsed = urlsplit(value.rstrip("/"))
-    local_http = parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"}
-    safe_https = parsed.scheme == "https" and bool(parsed.hostname)
+    hostname = parsed.hostname or ""
+    local_http = parsed.scheme == "http" and hostname in {"localhost", "127.0.0.1"}
+    # Plain HTTP is also acceptable across isolated container/private networks
+    # (Compose single-label service names, *.internal hosts such as
+    # host.docker.internal or Railway's <service>.railway.internal) where
+    # Bearer credentials never leave the host. Public plain-HTTP hosts stay
+    # rejected so keys cannot leak over the open internet.
+    internal_http = (
+        parsed.scheme == "http"
+        and bool(hostname)
+        and ("." not in hostname or hostname.endswith(".internal"))
+    )
+    safe_https = parsed.scheme == "https" and bool(hostname)
     return bool(
-        (safe_https or local_http)
+        (safe_https or local_http or internal_http)
         and not parsed.username
         and not parsed.password
         and not parsed.query
@@ -906,6 +920,513 @@ class KokoroLocalTTSProvider:
         self._engine = None
 
 
+class VoiceStudioTTSProvider:
+    """OpenAI-compatible speech adapter for a self-hosted VoiceStudio server."""
+
+    name = "voicestudio"
+    is_live_provider = True
+    capabilities = {
+        "tts": True,
+        "long_form_speech": True,
+        "voice_selection": True,
+        "voice_cloning": True,
+        "pronunciation_dictionary": False,
+        "streaming": False,
+        "timestamps": False,
+        "music": False,
+        "music_stems": False,
+        "sound_effects": False,
+        "wav_output": True,
+        "mp3_output": True,
+        "voice_consistency_controls": True,
+    }
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.base_url = settings.audio_voicestudio_base_url.rstrip("/")
+        self.api_key = settings.audio_voicestudio_api_key.get_secret_value().strip()
+        self.model_id = settings.audio_voicestudio_model.strip()
+        self.timeout_seconds = settings.audio_voicestudio_timeout_seconds
+        self.max_response_bytes = settings.audio_voicestudio_max_response_bytes
+        self._transport = transport
+        self.configured = bool(
+            settings.audio_voicestudio_enabled
+            and self.model_id
+            and _safe_provider_base_url(self.base_url)
+        )
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            timeout=self.timeout_seconds,
+            follow_redirects=False,
+            transport=self._transport,
+        )
+
+    async def list_voices(self, *, language: str = "en") -> list[dict[str, Any]]:
+        if not self.configured:
+            raise AudioProviderNotConfigured(
+                "VoiceStudio requires AUDIO_VOICESTUDIO_ENABLED, a reachable "
+                "AUDIO_VOICESTUDIO_BASE_URL, and AUDIO_VOICESTUDIO_MODEL."
+            )
+        async with self._client() as client:
+            response = await client.get(f"{self.base_url}/audio/voices", headers=self._headers())
+        if response.status_code != 200:
+            raise _http_error(self.name, response.status_code, "voice listing")
+        try:
+            payload = response.json()
+        except ValueError:
+            raise AudioProviderError(
+                "VoiceStudio returned an invalid voice list.",
+                category="provider_error",
+            ) from None
+        items = payload.get("voices") if isinstance(payload, dict) else payload
+        if not isinstance(items, list):
+            raise AudioProviderError(
+                "VoiceStudio returned an invalid voice list.",
+                category="provider_error",
+            )
+        voices: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            voice_id = str(item.get("voice_id") or item.get("id") or "").strip()
+            if not voice_id:
+                continue
+            labels = item.get("labels")
+            voices.append(
+                {
+                    "provider": self.name,
+                    "voice_id": voice_id,
+                    "name": str(item.get("name") or voice_id)[:240],
+                    "language": str(item.get("language") or language)[:48],
+                    "accent": str(item.get("accent") or "provider-defined; audition required")[
+                        :120
+                    ],
+                    "labels": labels if isinstance(labels, dict) else {},
+                    "metadata_source": "VoiceStudio voice profiles",
+                    "preview_available": True,
+                }
+            )
+        return voices
+
+    async def synthesize(
+        self,
+        *,
+        text: str,
+        voice_id: str,
+        model_id: str,
+        language: str,
+        parameters: dict[str, Any],
+        instructions: str = "",
+        include_timestamps: bool = False,
+    ) -> GeneratedAudio:
+        del language, include_timestamps
+        if not self.configured:
+            raise AudioProviderNotConfigured(
+                "VoiceStudio TTS requires AUDIO_VOICESTUDIO_ENABLED, "
+                "AUDIO_VOICESTUDIO_BASE_URL, and AUDIO_VOICESTUDIO_MODEL."
+            )
+        speed = float(parameters.get("speed", 1.0))
+        if not math.isfinite(speed) or not 0.25 <= speed <= 4.0:
+            raise ValueError("VoiceStudio speech speed must be between 0.25 and 4.0.")
+        response_format = str(parameters.get("response_format", "wav")).casefold()
+        if response_format not in {"wav", "mp3", "opus", "aac", "flac", "pcm"}:
+            raise ValueError(
+                "VoiceStudio speech response format must be wav, mp3, opus, aac, flac, or pcm."
+            )
+        active_model = model_id.strip() or self.model_id
+        request: dict[str, Any] = {
+            "input": text,
+            "model": active_model,
+            "voice": voice_id,
+            "response_format": response_format,
+            "speed": speed,
+        }
+        if instructions:
+            request["instructions"] = instructions[:1000]
+        try:
+            async with self._client() as client:
+                response, content = await _read_limited_response(
+                    client,
+                    "POST",
+                    f"{self.base_url}/audio/speech",
+                    max_bytes=self.max_response_bytes,
+                    headers=self._headers(),
+                    json=request,
+                )
+        except AudioProviderError:
+            raise
+        except httpx.HTTPError as exc:
+            raise AudioProviderError(
+                f"VoiceStudio speech request failed ({type(exc).__name__}).",
+                category="provider_unavailable",
+                retryable=True,
+            ) from None
+        if response.status_code != 200:
+            raise _http_error(self.name, response.status_code, "speech generation")
+        if not content:
+            raise AudioProviderError(
+                "VoiceStudio returned an empty audio response.",
+                category="invalid_audio",
+            )
+        content_type = {
+            "wav": "audio/wav",
+            "mp3": "audio/mpeg",
+            "opus": "audio/opus",
+            "aac": "audio/aac",
+            "flac": "audio/flac",
+            "pcm": "audio/pcm",
+        }[response_format]
+        declared = response.headers.get("content-type", "").split(";")[0].strip().casefold()
+        if declared.startswith("audio/"):
+            content_type = declared
+        return GeneratedAudio(
+            content=content,
+            content_type=content_type,
+            provider=self.name,
+            model_id=active_model,
+            usage={
+                "characters": len(text),
+                "reported_usage": "not_returned_by_speech_response",
+            },
+            metadata={
+                "voice_id": voice_id,
+                "speed": speed,
+                "instructions_applied": bool(request.get("instructions")),
+            },
+        )
+
+    async def close(self) -> None:
+        return None
+
+
+class OpenverseMediaProvider:
+    """Search-and-fetch adapter for openly licensed music and sound effects."""
+
+    is_live_provider = True
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        role: Literal["music", "sound_effects"],
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.role = role
+        self.name = "openverse_music" if role == "music" else "openverse_sfx"
+        self.model_id = "openverse-search"
+        self.base_url = settings.audio_openverse_base_url.rstrip("/")
+        self.license_filter = settings.audio_openverse_license_filter.strip()
+        self.page_size = settings.audio_openverse_page_size
+        self.timeout_seconds = settings.audio_request_timeout_seconds
+        self.max_response_bytes = settings.audio_max_generated_bytes
+        self._transport = transport
+        if role == "music":
+            self.capabilities = {
+                "music": True,
+                "instrumental": False,
+                "stems": False,
+                "long_form": False,
+            }
+        else:
+            self.capabilities = {
+                "sound_effects": True,
+                "loop_control": False,
+                "duration_control": False,
+            }
+        self.configured = bool(
+            settings.audio_openverse_enabled and _safe_provider_base_url(self.base_url)
+        )
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            timeout=self.timeout_seconds,
+            follow_redirects=True,
+            transport=self._transport,
+        )
+
+    def _search_params(self, prompt: str, *, fallback: bool) -> dict[str, str]:
+        params: dict[str, str] = {
+            "q": " ".join(prompt.split())[:200],
+            "page_size": str(self.page_size),
+        }
+        if self.license_filter:
+            params["license"] = self.license_filter
+        if not fallback:
+            # category=sound_effect is effectively empty in the catalogue today,
+            # so sound-effect searches start at the Freesound source instead.
+            if self.role == "music":
+                params["category"] = "music"
+            else:
+                params["source"] = "freesound"
+        return params
+
+    async def _search_candidates(
+        self, client: httpx.AsyncClient, prompt: str
+    ) -> list[dict[str, Any]]:
+        for fallback in (False, True):
+            response = await client.get(
+                f"{self.base_url}/v1/audio/",
+                params=self._search_params(prompt, fallback=fallback),
+            )
+            if response.status_code != 200:
+                raise _http_error(self.name, response.status_code, "audio search")
+            try:
+                payload = response.json()
+            except ValueError:
+                raise AudioProviderError(
+                    "Openverse returned an invalid search response.",
+                    category="provider_error",
+                ) from None
+            results = payload.get("results") if isinstance(payload, dict) else None
+            candidates = [
+                item
+                for item in (results or [])
+                if isinstance(item, dict) and str(item.get("url") or "").strip()
+            ]
+            if candidates:
+                return candidates
+        return []
+
+    @staticmethod
+    def _content_type(url: str, declared: str) -> str:
+        media_type = declared.split(";")[0].strip().casefold()
+        if media_type.startswith("audio/"):
+            return media_type
+        suffix = urlsplit(url).path.casefold()
+        if suffix.endswith(".wav"):
+            return "audio/wav"
+        if suffix.endswith(".ogg") or suffix.endswith(".oga"):
+            return "audio/ogg"
+        if suffix.endswith(".flac"):
+            return "audio/flac"
+        if suffix.endswith(".m4a") or suffix.endswith(".mp4"):
+            return "audio/mp4"
+        return "audio/mpeg"
+
+    async def generate(
+        self,
+        *,
+        prompt: str,
+        duration_seconds: float,
+        loop: bool = False,
+        prompt_influence: float = 0.3,
+    ) -> GeneratedAudio:
+        del duration_seconds, loop, prompt_influence
+        if not self.configured:
+            raise AudioProviderNotConfigured(
+                "Openverse search requires AUDIO_OPENVERSE_ENABLED and a valid "
+                "AUDIO_OPENVERSE_BASE_URL."
+            )
+        clean_prompt = " ".join(prompt.split())
+        if not clean_prompt:
+            raise ValueError("An audio search prompt is required.")
+        try:
+            async with self._client() as client:
+                candidates = await self._search_candidates(client, clean_prompt)
+                if not candidates:
+                    raise AudioProviderError(
+                        "Openverse found no openly licensed matches for this cue.",
+                        category="provider_request_failed",
+                    )
+                item = candidates[0]
+                media_url = str(item["url"]).strip()
+                response, content = await _read_limited_response(
+                    client,
+                    "GET",
+                    media_url,
+                    max_bytes=self.max_response_bytes,
+                )
+        except AudioProviderError:
+            raise
+        except httpx.HTTPError as exc:
+            raise AudioProviderError(
+                f"Openverse audio fetch failed ({type(exc).__name__}).",
+                category="provider_unavailable",
+                retryable=True,
+            ) from None
+        if response.status_code != 200:
+            raise _http_error(self.name, response.status_code, "audio download")
+        if not content:
+            raise AudioProviderError(
+                "Openverse returned an empty audio file.",
+                category="invalid_audio",
+            )
+        return GeneratedAudio(
+            content=content,
+            content_type=self._content_type(media_url, response.headers.get("content-type", "")),
+            provider=self.name,
+            model_id=self.model_id,
+            usage={
+                "search_query": clean_prompt[:200],
+                "results_considered": len(candidates),
+                "reported_usage": "free_openverse_api",
+            },
+            metadata={
+                "openverse_id": str(item.get("id") or ""),
+                "title": str(item.get("title") or "")[:500],
+                "creator": str(item.get("creator") or "")[:300],
+                "license": str(item.get("license") or ""),
+                "license_version": str(item.get("license_version") or ""),
+                "license_url": str(item.get("license_url") or ""),
+                "attribution": str(item.get("attribution") or "")[:1000],
+                "foreign_landing_url": str(item.get("foreign_landing_url") or ""),
+                "source": str(item.get("provider") or item.get("source") or ""),
+                "duration_ms": item.get("duration"),
+                "role": self.role,
+                "rights_review_required": True,
+            },
+        )
+
+    async def close(self) -> None:
+        return None
+
+
+def _earshot_importable() -> bool:
+    """True only for Leonxlnx/earshot (its ``api`` module), not the PyPI VAD package."""
+    try:
+        return importlib.util.find_spec("earshot.api") is not None
+    except (ImportError, ModuleNotFoundError, ValueError, AttributeError):
+        return False
+
+
+async def _run_earshot_command(command: list[str], *, max_seconds: float) -> tuple[int, str]:
+    process = await asyncio.create_subprocess_exec(
+        *command,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    try:
+        output_bytes, _ = await asyncio.wait_for(process.communicate(), timeout=max_seconds)
+    except TimeoutError:
+        process.kill()
+        await process.communicate()
+        raise AudioProviderError(
+            "earshot rendering timed out.",
+            category="provider_unavailable",
+            retryable=True,
+        ) from None
+    returncode = process.returncode
+    if returncode is None:  # unreachable after communicate(); keeps types honest
+        returncode = -1
+    return returncode, output_bytes.decode("utf-8", errors="replace")
+
+
+class EarshotSoundEffectsProvider:
+    """Local earshot renderer: code-made sound effects with no API key or network."""
+
+    name = "earshot"
+    is_live_provider = True
+    model_id = "earshot-make"
+    capabilities = {
+        "sound_effects": True,
+        "loop_control": True,
+        "duration_control": True,
+    }
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        available: bool | None = None,
+        runner: Any = None,
+    ) -> None:
+        self.enabled = settings.audio_earshot_enabled
+        self.timeout_seconds = settings.audio_earshot_timeout_seconds
+        self.max_response_bytes = settings.audio_max_generated_bytes
+        self.max_duration_seconds = settings.audio_max_sfx_duration_seconds
+        self._runner = runner
+        self._available = _earshot_importable() if available is None else available
+        self.configured = bool(self.enabled and self._available)
+
+    async def generate(
+        self,
+        *,
+        prompt: str,
+        duration_seconds: float,
+        loop: bool = False,
+        prompt_influence: float = 0.3,
+    ) -> GeneratedAudio:
+        del prompt_influence
+        if not self.configured:
+            raise AudioProviderNotConfigured(
+                "earshot requires AUDIO_EARSHOT_ENABLED=true and the Leonxlnx/earshot "
+                "package installed (the PyPI 'earshot' name is an unrelated VAD "
+                "project)."
+            )
+        if not 0.5 <= duration_seconds <= self.max_duration_seconds:
+            raise ValueError("Sound effect duration is outside configured generation limits.")
+        clean_prompt = " ".join(str(prompt).split())[:400]
+        if not clean_prompt:
+            raise ValueError("A sound-effect prompt is required.")
+        descriptor, target_name = tempfile.mkstemp(prefix="earshot-", suffix=".wav")
+        os.close(descriptor)
+        target = Path(target_name)
+        await asyncio.to_thread(target.unlink, missing_ok=True)
+        command = [
+            sys.executable,
+            "-m",
+            "earshot",
+            "make",
+            clean_prompt,
+            "-o",
+            str(target),
+            "--dur",
+            f"{duration_seconds:g}",
+        ]
+        if not loop:
+            command.append("--no-loop")
+        runner = self._runner if self._runner is not None else _run_earshot_command
+        try:
+            returncode, output = await runner(command, max_seconds=self.timeout_seconds)
+            if returncode != 0:
+                raise AudioProviderError(
+                    f"earshot failed to render this sound effect (exit {returncode}).",
+                    category="provider_request_failed",
+                )
+            content = await asyncio.to_thread(target.read_bytes)
+        finally:
+            await asyncio.to_thread(target.unlink, missing_ok=True)
+        if not content:
+            raise AudioProviderError(
+                "earshot produced an empty audio file.",
+                category="invalid_audio",
+            )
+        if len(content) > self.max_response_bytes:
+            raise AudioProviderError(
+                "earshot audio exceeded the configured response size limit.",
+                category="output_too_large",
+            )
+        first_line = next((line.strip() for line in output.splitlines() if line.strip()), "")
+        return GeneratedAudio(
+            content=content,
+            content_type="audio/wav",
+            provider=self.name,
+            model_id=self.model_id,
+            usage={
+                "duration_seconds_requested": duration_seconds,
+                "reported_usage": "free_local_render",
+            },
+            metadata={
+                "loop_requested": loop,
+                "render_report": first_line[:300],
+            },
+        )
+
+    async def close(self) -> None:
+        return None
+
+
 def _reject_imitation_prompt(prompt: str) -> None:
     patterns = (
         r"\bin the style of\b",
@@ -929,8 +1450,16 @@ def build_audio_providers(settings: Settings) -> dict[str, Any]:
         providers["elevenlabs"] = ElevenLabsTTSProvider(settings)
     if "kokoro" in selected and settings.audio_local_tts_provider == "kokoro":
         providers["kokoro"] = KokoroLocalTTSProvider(settings)
+    if "voicestudio" in selected and settings.audio_voicestudio_enabled:
+        providers["voicestudio"] = VoiceStudioTTSProvider(settings)
     if settings.audio_music_provider == "elevenlabs":
         providers["elevenlabs_music"] = ElevenLabsMusicProvider(settings)
+    if settings.audio_music_provider == "openverse":
+        providers["openverse_music"] = OpenverseMediaProvider(settings, role="music")
     if settings.audio_sfx_provider == "elevenlabs":
         providers["elevenlabs_sfx"] = ElevenLabsSoundEffectsProvider(settings)
+    if settings.audio_sfx_provider == "openverse":
+        providers["openverse_sfx"] = OpenverseMediaProvider(settings, role="sound_effects")
+    if settings.audio_sfx_provider == "earshot":
+        providers["earshot"] = EarshotSoundEffectsProvider(settings)
     return providers

@@ -10,6 +10,7 @@ charset-normalizer==3.5.3
 click==8.5.1
 cryptography==51.0.1
 distro==1.9.0
+earshot @ https://github.com/Leonxlnx/earshot/archive/7a7f7c5c70d4a763a1eca4b3666af7c77e313f97.tar.gz
 fastapi==0.166.0
 greenlet==3.5.6
 h11==0.16.0

@@ -253,6 +253,9 @@ async def add_voice_profile(
             accent=payload.accent,
             direction=payload.direction,
             rights_details=payload.rights_details,
+            is_cloned=payload.is_cloned,
+            consent_documented=payload.consent_documented,
+            likeness_rights_documented=payload.likeness_rights_documented,
         )
         return AudioVoiceProfileOut.model_validate(profile)
     except Exception as exc:
