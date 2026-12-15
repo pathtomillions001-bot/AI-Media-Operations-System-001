@@ -623,3 +623,23 @@ async def test_visual_api_requires_approved_style_and_runs_persistent_map_previe
         assert stored_job is not None and stored_job.attempt_count == 1
         count = len((await session.scalars(select(VisualAsset))).all())
         assert count >= 2  # the durable plan brief and rendered preview are separate assets
+
+
+def test_visual_style_bible_adapts_to_niche_context() -> None:
+    bible = VisualDirectorAgent().generate_style_bible(
+        title="Border rivers",
+        subject="How rivers shaped contested borders.",
+        preferences={"niche_context": "audience: geopolitics viewers; focus areas: Borders"},
+    )
+    assert "Calibrated for audience: geopolitics viewers" in bible["visual_concept"]
+    assert bible["audience_context"] == ("audience: geopolitics viewers; focus areas: Borders")
+    # An explicit user concept always wins over the niche-derived default.
+    explicit = VisualDirectorAgent().generate_style_bible(
+        title="Border rivers",
+        subject="How rivers shaped contested borders.",
+        preferences={
+            "visual_concept": "Hand-inked atlas style.",
+            "niche_context": "audience: anyone",
+        },
+    )
+    assert explicit["visual_concept"] == "Hand-inked atlas style."

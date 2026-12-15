@@ -20,6 +20,26 @@ export interface WorkflowSummary {
   completed_at: string | null;
 }
 
+export interface PipelineStage {
+  key: string;
+  label: string;
+  total: number;
+  by_status: Record<string, number>;
+  href: string | null;
+}
+
+export interface NicheSummary {
+  target_audience: string;
+  category_names: string[];
+  regions: string[];
+  updated_at: string | null;
+}
+
+export interface DashboardPipeline {
+  niche: NicheSummary | null;
+  stages: PipelineStage[];
+}
+
 export interface SystemOverview {
   platform: string;
   version: string;

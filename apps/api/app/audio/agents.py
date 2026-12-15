@@ -161,11 +161,11 @@ class AudioDirectorAgent:
         preferences: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         preferences = preferences or {}
-        identity = str(
-            preferences.get(
-                "identity", "Measured documentary clarity with a subtle sonic signature."
-            )
-        )[:500]
+        niche_context = " ".join(str(preferences.get("niche_context", "")).split())[:600]
+        default_identity = "Measured documentary clarity with a subtle sonic signature."
+        if niche_context:
+            default_identity = f"{default_identity} Tuned for {niche_context}."
+        identity = str(preferences.get("identity", default_identity))[:500]
         narration = str(
             preferences.get(
                 "narration_character",
@@ -192,6 +192,7 @@ class AudioDirectorAgent:
         return {
             "title": title[:500],
             "subject": subject[:1200],
+            "audience_context": niche_context,
             "identity": identity,
             "narration": {
                 "character": narration,

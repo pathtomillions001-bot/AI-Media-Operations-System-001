@@ -394,3 +394,15 @@ def test_mix_keeps_unmastered_editable_stems_for_each_nonempty_bus(
 
 def test_audio_provider_registry_does_not_enable_unconfigured_adapters() -> None:
     assert build_audio_providers(Settings(environment="test")) == {}
+
+
+def test_audio_style_bible_adapts_to_niche_context() -> None:
+    from app.audio.agents import AudioDirectorAgent
+
+    bible = AudioDirectorAgent().generate_style_bible(
+        title="Border rivers",
+        subject="How rivers shaped contested borders.",
+        preferences={"niche_context": "audience: geopolitics viewers"},
+    )
+    assert "Tuned for audience: geopolitics viewers" in bible["identity"]
+    assert bible["audience_context"] == "audience: geopolitics viewers"

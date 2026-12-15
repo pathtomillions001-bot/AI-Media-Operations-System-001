@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Dashboard from "@/components/dashboard";
-import type { ActivityResponse, ProvidersResponse, SystemOverview } from "@/lib/types";
+import type { ActivityResponse, DashboardPipeline, ProvidersResponse, SystemOverview } from "@/lib/types";
 
 const overview: SystemOverview = {
   platform: "Neuro Documentary AI",
@@ -44,6 +44,25 @@ const providers: ProvidersResponse = {
       last_error_category: null,
       last_error: null,
     },
+  ],
+};
+
+const dashboardPipeline: DashboardPipeline = {
+  niche: {
+    target_audience: "Curious adults interested in history, geopolitics and world affairs",
+    category_names: ["Geopolitics", "World Affairs"],
+    regions: ["Global"],
+    updated_at: "2026-12-10T08:00:00Z",
+  },
+  stages: [
+    { key: "proposals", label: "Proposals", total: 3, by_status: { proposed: 2, approved: 1 }, href: "/intelligence/proposals" },
+    { key: "research", label: "Research", total: 1, by_status: { ready_for_review: 1 }, href: "/intelligence/research" },
+    { key: "scripts", label: "Scripts", total: 0, by_status: {}, href: "/intelligence/scripts" },
+    { key: "visuals", label: "Visuals", total: 0, by_status: {}, href: "/intelligence/visuals" },
+    { key: "audio", label: "Audio", total: 0, by_status: {}, href: "/intelligence/audio" },
+    { key: "video", label: "Video", total: 0, by_status: {}, href: "/intelligence/video" },
+    { key: "shorts", label: "Shorts", total: 0, by_status: {}, href: "/intelligence/shorts" },
+    { key: "publishing", label: "Publishing", total: 0, by_status: {}, href: null },
   ],
 };
 
@@ -106,6 +125,7 @@ function setupFetch(options?: { failOverview?: boolean }) {
     }
     if (url.includes("/providers")) return response(providers);
     if (url.includes("system/activity")) return response(activity);
+    if (url.includes("system/dashboard")) return response(dashboardPipeline);
     if (url.includes("orchestration/test")) return response({ status: "success" });
     return response({}, 404);
   });
@@ -127,8 +147,11 @@ describe("system dashboard", () => {
     render(<Dashboard />);
 
     expect(await screen.findByText("All systems operational")).toBeInTheDocument();
-    expect(screen.getByText("Connected · relational storage")).toBeInTheDocument();
-    expect(screen.getByText("Connected · cache available")).toBeInTheDocument();
+    expect(await screen.findByText("Production overview")).toBeInTheDocument();
+    expect(screen.getByTestId("niche-chip")).toHaveTextContent("Geopolitics · World Affairs");
+    expect(screen.getByText("Waiting on review")).toBeInTheDocument();
+    expect(screen.getByTestId("attention-count")).toHaveTextContent("3");
+    expect(screen.getAllByText("Proposals").length).toBeGreaterThan(0);
     expect(screen.getByText("configured-openai-model")).toBeInTheDocument();
     expect(screen.getByText("provider test")).toBeInTheDocument();
     expect(screen.getByText("openai / configured-openai-model")).toBeInTheDocument();

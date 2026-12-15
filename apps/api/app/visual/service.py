@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings
+from app.core.niche_context import load_niche_summary, niche_context_text
 from app.database.engine import Database
 from app.models import (
     ResearchCitation,
@@ -402,6 +403,10 @@ class VisualProductionService:
                 ).all()
             )
             preference_payload = dict(preferences or {})
+            if not preference_payload.get("niche_context"):
+                context = niche_context_text(await load_niche_summary(session))
+                if context:
+                    preference_payload["niche_context"] = context
             style_bible = self.style_agent.generate_style_bible(
                 title=project.title,
                 subject=f"{version.central_question}. {version.narrative_approach}",

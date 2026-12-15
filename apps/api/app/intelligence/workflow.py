@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
@@ -52,6 +53,21 @@ from app.models import (
 from app.services.llm.retry import LLMRouter
 
 logger = logging.getLogger(__name__)
+
+_NEWS_QUERY_MARKER = re.compile(r"^(?P<query>.+?)\s*\[news:(?P<days>\d{1,2})\]$", re.DOTALL)
+
+
+def _split_news_marker(query: str) -> tuple[str, int | None]:
+    """Strip a trailing [news:N] marker; return (clean_query, days | None)."""
+    stripped = query.strip()
+    match = _NEWS_QUERY_MARKER.match(stripped)
+    if match is None:
+        return stripped, None
+    clean = match.group("query").strip()
+    if not clean:
+        return stripped, None
+    return clean, min(30, max(1, int(match.group("days"))))
+
 
 STAGE_ORDER = (
     "initialize",
@@ -614,7 +630,8 @@ class DiscoveryWorkflow:
             request_data.get("max_results_per_query") or self.service.settings.tavily_max_results
         )
         max_results = min(max(1, int(max_results)), 20)
-        for query in state.get("query_plan", []):
+        for planned_query in state.get("query_plan", []):
+            query, news_days = _split_news_marker(str(planned_query))
             if search_provider is None or not search_provider.configured:
                 await self._ensure_query(
                     run_id,
@@ -628,7 +645,13 @@ class DiscoveryWorkflow:
             )
             try:
                 results = await search_provider.search(
-                    SearchRequest(query=query, max_results=max_results, search_depth="basic")
+                    SearchRequest(
+                        query=query,
+                        max_results=max_results,
+                        search_depth="basic",
+                        topic="news" if news_days else None,
+                        days=news_days,
+                    )
                 )
                 for result in results[:max_results]:
                     source = await self.service._store_source(

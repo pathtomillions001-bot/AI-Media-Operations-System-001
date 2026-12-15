@@ -6,6 +6,7 @@ import type {
   CompetitorList,
   CompetitorVideosPage,
   ConnectorStatusResponse,
+  DashboardPipeline,
   DiscoveryRun,
   DiscoveryRunDetail,
   DiscoveryRunList,
@@ -108,6 +109,10 @@ export function getProviders(): Promise<ProvidersResponse> {
 
 export function getActivity(): Promise<ActivityResponse> {
   return request<ActivityResponse>("/api/v1/system/activity?limit=12");
+}
+
+export function getDashboardPipeline(): Promise<DashboardPipeline> {
+  return request<DashboardPipeline>("/api/v1/system/dashboard");
 }
 
 function createIdempotencyKey(): string {

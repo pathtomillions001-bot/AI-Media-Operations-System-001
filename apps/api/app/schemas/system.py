@@ -52,3 +52,23 @@ class ActivityItem(BaseModel):
 class ActivityResponse(BaseModel):
     items: list[ActivityItem]
     count: int
+
+
+class PipelineStage(BaseModel):
+    key: str
+    label: str
+    total: int
+    by_status: dict[str, int]
+    href: str | None
+
+
+class NicheSummary(BaseModel):
+    target_audience: str
+    category_names: list[str]
+    regions: list[str]
+    updated_at: datetime | None
+
+
+class DashboardPipelineResponse(BaseModel):
+    niche: NicheSummary | None
+    stages: list[PipelineStage]

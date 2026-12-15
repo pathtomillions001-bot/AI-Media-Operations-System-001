@@ -43,6 +43,7 @@ from app.audio.providers import (
 )
 from app.audio.storage import build_audio_asset_storage
 from app.core.config import Settings, get_settings
+from app.core.niche_context import load_niche_summary, niche_context_text
 from app.models.audio import (
     AudioAgentRun,
     AudioAlignmentRecord,
@@ -710,6 +711,11 @@ class AudioProductionService:
                 AudioStyleVersion.audio_project_id == project.id
             )
         )
+        preferences = dict(preferences or {})
+        if not preferences.get("niche_context"):
+            context = niche_context_text(await load_niche_summary(self.db))
+            if context:
+                preferences["niche_context"] = context
         bible = AudioDirectorAgent().generate_style_bible(
             title=version.title,
             subject=version.central_question or version.narrative_approach,
