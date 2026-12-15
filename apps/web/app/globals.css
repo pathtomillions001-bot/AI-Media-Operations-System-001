@@ -1139,3 +1139,41 @@ button.audio-provider-chip:hover { border-color: #526659; color: #d2ded5; }
 .publishing-connect-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
 .publishing-meta-editor { width: 100%; min-height: 170px; margin: 8px 0; padding: 10px; border: 1px solid #2a3531; border-radius: 6px; background: #0d1210; color: #c8d4cd; font-family: var(--mono); font-size: 11px; line-height: 1.5; }
 .publishing-json-view { max-height: 220px; overflow: auto; padding: 10px; border: 1px solid #2a3531; border-radius: 6px; background: #0d1210; color: #9fb0a7; font-family: var(--mono); font-size: 10px; }
+
+
+/* -------------------------------------------------------------------------- */
+/* Dashboard redesign — niche chip, attention strip, pipeline funnel           */
+/* -------------------------------------------------------------------------- */
+.topbar-focus { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.topbar-focus-label { color: var(--text-muted); font-family: var(--mono); font-size: 8px; letter-spacing: .14em; }
+.niche-chip { max-width: 420px; overflow: hidden; padding: 4px 10px; border: 1px solid #2c3931; border-radius: 999px; background: #131a17; color: var(--text-secondary); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.niche-chip-empty { border-style: dashed; color: var(--text-muted); }
+.topbar-status { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: #121816; color: var(--text-secondary); font-size: 10px; white-space: nowrap; }
+.topbar-status.is-ready { border-color: #2f4a3b; color: var(--accent); }
+.topbar-status.is-degraded { border-color: #5a4326; color: #e0b464; }
+.attention-panel { border-color: #4a3b22; background: linear-gradient(120deg, #1a1710, rgba(18, 23, 20, 0.6)); }
+.attention-count { display: grid; min-width: 26px; height: 26px; place-items: center; padding: 0 7px; border: 1px solid #6a5227; border-radius: 999px; background: #241b0d; color: #e7b45c; font-family: var(--mono); font-size: 11px; }
+.attention-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 9px; }
+.attention-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #3a3327; border-radius: 7px; background: #14150f; color: inherit; text-decoration: none; transition: border-color .15s; }
+a.attention-item:hover { border-color: #6a5227; }
+.attention-item-static { cursor: default; }
+.attention-item-top { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.attention-item-top strong { color: var(--text); font-size: 11px; font-weight: 600; }
+.attention-item-count { display: grid; min-width: 20px; height: 20px; place-items: center; padding: 0 6px; border-radius: 999px; background: #2a2110; color: #e7b45c; font-family: var(--mono); font-size: 10px; }
+.attention-item-statuses { overflow: hidden; color: var(--text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.pipeline-updated { color: var(--text-muted); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.pipeline-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.pipeline-card { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 13px; border: 1px solid var(--border); border-radius: 8px; background: #111715; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+a.pipeline-card:hover { border-color: #3d5c4b; transform: translateY(-1px); }
+.pipeline-card-static { cursor: default; }
+.pipeline-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stage-total { color: var(--text); font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1; }
+.stage-detail { color: var(--text-muted); font-size: 9px; }
+.stage-badge { display: grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px; border-radius: 999px; background: #2a2110; color: #e7b45c; font-family: var(--mono); font-size: 9px; }
+.pipeline-loading { display: flex; gap: 8px; }
+.pipeline-loading span { display: block; width: 130px; height: 66px; border: 1px solid #26312c; border-radius: 8px; background: linear-gradient(90deg, #151c19 25%, #1b2420 50%, #151c19 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+@media (max-width: 680px) {
+  .topbar-focus-label { display: none; }
+  .niche-chip { max-width: 200px; }
+  .pipeline-grid, .attention-list { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}

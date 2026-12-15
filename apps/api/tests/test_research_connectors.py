@@ -282,3 +282,42 @@ async def test_public_fetch_enforces_body_limit_while_streaming() -> None:
     )
     with pytest.raises(ValueError, match="configured retrieval limit"):
         await fetcher.fetch("https://catalog.example.org/item/1")
+
+
+async def test_tavily_forwards_news_topic_and_recency_window() -> None:
+    import json as json_module
+
+    from app.connectors.base import SearchRequest
+    from app.connectors.search.tavily import TavilySearchProvider
+
+    captured: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json_module.loads(request.content))
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "url": "https://news.example.test/story",
+                        "title": "Developing story",
+                        "content": "Recent coverage.",
+                    }
+                ]
+            },
+        )
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = TavilySearchProvider(api_key=SecretStr("test-key"), client=client)
+
+    await provider.search(
+        SearchRequest(query="Geopolitics latest developments", topic="news", days=7)
+    )
+    assert captured["topic"] == "news"
+    assert captured["days"] == 7
+
+    captured.clear()
+    await provider.search(SearchRequest(query="historical context documentary"))
+    assert "topic" not in captured
+    assert "days" not in captured
+    await client.aclose()

@@ -11,14 +11,11 @@ import {
   BookOpen,
   CalendarDays,
   Check,
-  ChevronRight,
   CircleHelp,
   Clock3,
-  Database,
   Film,
   Gauge,
   Globe2,
-  Layers3,
   LoaderCircle,
   LockKeyhole,
   Orbit,
@@ -26,7 +23,6 @@ import {
   RefreshCw,
   Search,
   Scissors,
-  Server,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -42,12 +38,15 @@ import {
   ApiError,
   executeFoundationWorkflow,
   getActivity,
+  getDashboardPipeline,
   getOverview,
   getProviders,
   testProvider,
 } from "@/lib/api";
 import type {
   ActivityItem,
+  DashboardPipeline,
+  PipelineStage,
   ProviderName,
   ProviderStatus,
   ProviderTestResult,
@@ -84,6 +83,7 @@ type DashboardState = {
   overview: RequestState<SystemOverview>;
   providers: RequestState<ProvidersResponse>;
   activity: RequestState<ActivityItem[]>;
+  pipeline: RequestState<DashboardPipeline>;
   loading: boolean;
   refreshing: boolean;
 };
@@ -115,35 +115,29 @@ function statusText(value: string | null | undefined): string {
   return value.replaceAll("_", " ");
 }
 
+const ATTENTION_PATTERN = /(await|review|approv|proposed|pending)/;
+const DONE_PATTERN = /(approved|rejected|completed|published|archived)/;
+const IN_FLIGHT_PATTERN = /(queued|running|processing|active)/;
+
+function countMatching(stage: PipelineStage, pattern: RegExp): number {
+  return Object.entries(stage.by_status).reduce(
+    (sum, [key, value]) => sum + (pattern.test(key) ? value : 0),
+    0,
+  );
+}
+
+function stageAttention(stage: PipelineStage): { count: number; statuses: string[] } {
+  const statuses = Object.keys(stage.by_status).filter(
+    (key) => ATTENTION_PATTERN.test(key) && !DONE_PATTERN.test(key),
+  );
+  const count = statuses.reduce((sum, key) => sum + (stage.by_status[key] ?? 0), 0);
+  return { count, statuses };
+}
+
 function StatusDot({ status }: { status: string | null | undefined }) {
   const good = status === "available" || status === "ready" || status === "success";
   const bad = status === "unavailable" || status === "configuration_error" || status === "failed";
   return <span className={`status-dot ${good ? "is-good" : ""} ${bad ? "is-bad" : ""}`} aria-hidden="true" />;
-}
-
-function ComponentCard({
-  title,
-  icon: Icon,
-  status,
-  detail,
-}: {
-  title: string;
-  icon: typeof Server;
-  status: string | null;
-  detail: string;
-}) {
-  const label = status ? (status === "available" ? "Operational" : "Unavailable") : "No data";
-  return (
-    <article className="component-card">
-      <div className="component-card-top">
-        <span className="component-icon"><Icon size={17} strokeWidth={1.8} /></span>
-        <span className="card-label">{title}</span>
-        <StatusDot status={status} />
-      </div>
-      <strong className={`component-value ${status === "unavailable" ? "text-muted" : ""}`}>{label}</strong>
-      <span className="component-detail">{detail}</span>
-    </article>
-  );
 }
 
 function ProviderCard({
@@ -253,6 +247,7 @@ export default function Dashboard() {
     overview: { data: null, error: null },
     providers: { data: null, error: null },
     activity: { data: null, error: null },
+    pipeline: { data: null, error: null },
     loading: true,
     refreshing: false,
   });
@@ -266,10 +261,11 @@ export default function Dashboard() {
 
   const refreshDashboard = useCallback(async (manual = false) => {
     if (manual) setDashboard((current) => ({ ...current, refreshing: true }));
-    const [overviewResult, providersResult, activityResult] = await Promise.allSettled([
+    const [overviewResult, providersResult, activityResult, pipelineResult] = await Promise.allSettled([
       getOverview(),
       getProviders(),
       getActivity(),
+      getDashboardPipeline(),
     ]);
     setDashboard((current) => ({
       ...current,
@@ -282,6 +278,9 @@ export default function Dashboard() {
       activity: activityResult.status === "fulfilled"
         ? { data: activityResult.value.items, error: null }
         : { data: current.activity.data, error: errorMessage(activityResult.reason) },
+      pipeline: pipelineResult.status === "fulfilled"
+        ? { data: pipelineResult.value, error: null }
+        : { data: current.pipeline.data, error: errorMessage(pipelineResult.reason) },
       loading: false,
       refreshing: false,
     }));
@@ -289,8 +288,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     let mounted = true;
-    void Promise.allSettled([getOverview(), getProviders(), getActivity()]).then(
-      ([overviewResult, providersResult, activityResult]) => {
+    void Promise.allSettled([getOverview(), getProviders(), getActivity(), getDashboardPipeline()]).then(
+      ([overviewResult, providersResult, activityResult, pipelineResult]) => {
         if (!mounted) return;
         setDashboard((current) => ({
           ...current,
@@ -303,6 +302,9 @@ export default function Dashboard() {
           activity: activityResult.status === "fulfilled"
             ? { data: activityResult.value.items, error: null }
             : { data: null, error: errorMessage(activityResult.reason) },
+          pipeline: pipelineResult.status === "fulfilled"
+            ? { data: pipelineResult.value, error: null }
+            : { data: null, error: errorMessage(pipelineResult.reason) },
           loading: false,
           refreshing: false,
         }));
@@ -356,6 +358,15 @@ export default function Dashboard() {
   const providers = dashboard.providers.data;
   const providerFor = (name: ProviderName) => providers?.providers.find((provider) => provider.provider === name);
   const status = overview?.status;
+  const pipeline = dashboard.pipeline.data;
+  const niche = pipeline?.niche ?? null;
+  const attentionItems = (pipeline?.stages ?? [])
+    .map((stage) => ({ stage, ...stageAttention(stage) }))
+    .filter((item) => item.count > 0);
+  const attentionTotal = attentionItems.reduce((sum, item) => sum + item.count, 0);
+  const footerNiche = niche
+    ? niche.category_names.join(" · ") || niche.target_audience
+    : "History · Geopolitics · World Affairs";
 
   return (
     <div className="dashboard-shell">
@@ -394,9 +405,26 @@ export default function Dashboard() {
 
       <main className="main-content" id="overview">
         <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>System overview</strong></div>
+          <div className="topbar-focus">
+            <span className="topbar-focus-label">CURRENT NICHE</span>
+            {niche ? (
+              <span className="niche-chip" data-testid="niche-chip" title={niche.target_audience}>
+                {niche.category_names.length
+                  ? `${niche.category_names.slice(0, 3).join(" · ")}${niche.category_names.length > 3 ? ` +${niche.category_names.length - 3}` : ""}`
+                  : niche.target_audience}
+              </span>
+            ) : (
+              <span className="niche-chip niche-chip-empty">No niche configured</span>
+            )}
+          </div>
           <div className="topbar-actions">
-            <span className="environment-tag"><span />{process.env.NODE_ENV === "production" ? "PRODUCTION" : "LOCAL ENVIRONMENT"}</span>
+            <span
+              className={`topbar-status ${status === "ready" ? "is-ready" : status === "degraded" ? "is-degraded" : ""}`}
+              data-testid="platform-state"
+            >
+              <StatusDot status={status === "ready" ? "ready" : status === "degraded" ? "unavailable" : null} />
+              <span>{status ? (status === "ready" ? "All systems operational" : "System degraded") : dashboard.loading ? "Checking system" : "System status unavailable"}</span>
+            </span>
             <button aria-label="Refresh dashboard data" className="icon-button refresh-button" disabled={dashboard.refreshing} onClick={() => void refreshDashboard(true)} type="button">
               <RefreshCw className={dashboard.refreshing ? "spin" : ""} size={16} />
             </button>
@@ -407,12 +435,8 @@ export default function Dashboard() {
           <section className="page-heading">
             <div>
               <p className="eyebrow">OPERATIONS CENTER <span className="eyebrow-rule" /></p>
-              <h1>System overview</h1>
-              <p className="page-subtitle">Monitor AI providers and research intelligence in one operational workspace.</p>
-            </div>
-            <div className={`platform-state ${status === "ready" ? "platform-ready" : status === "degraded" ? "platform-degraded" : "platform-unknown"}`} data-testid="platform-state">
-              <StatusDot status={status === "ready" ? "ready" : status === "degraded" ? "unavailable" : null} />
-              <span>{status ? (status === "ready" ? "All systems operational" : "System degraded") : dashboard.loading ? "Checking system" : "System status unavailable"}</span>
+              <h1>Production overview</h1>
+              <p className="page-subtitle">One glance at what is moving through the pipeline — and what is waiting on you.</p>
             </div>
           </section>
 
@@ -420,10 +444,74 @@ export default function Dashboard() {
             <div className="notice notice-error" role="alert"><AlertTriangle size={17} /><span>{dashboard.overview.error}</span></div>
           ) : null}
 
-          <section className="overview-grid" aria-label="System component status">
-            <ComponentCard title="Backend API" icon={Server} status={overview?.backend.status ?? null} detail={overview ? `Version ${overview.version} · ${Math.floor(overview.uptime_seconds)}s uptime` : dashboard.loading ? "Connecting to API" : "Waiting for system data"} />
-            <ComponentCard title="PostgreSQL" icon={Database} status={overview?.database.status ?? null} detail={overview?.database.status === "available" ? "Connected · relational storage" : "Database connectivity check"} />
-            <ComponentCard title="Redis" icon={Layers3} status={overview?.redis.status ?? null} detail={overview?.redis.status === "available" ? "Connected · cache available" : "Redis connectivity check"} />
+          {attentionItems.length > 0 ? (
+            <section className="panel attention-panel" aria-label="Needs your attention">
+              <div className="section-heading section-heading-compact">
+                <div>
+                  <p className="eyebrow">NEEDS YOU</p>
+                  <h2>Waiting on review</h2>
+                </div>
+                <span className="attention-count" data-testid="attention-count">{attentionTotal}</span>
+              </div>
+              <div className="attention-list">
+                {attentionItems.map(({ stage, count, statuses }) => {
+                  const body = (
+                    <>
+                      <div className="attention-item-top">
+                        <strong>{stage.label}</strong>
+                        <span className="attention-item-count">{count}</span>
+                      </div>
+                      <span className="attention-item-statuses">{statuses.map(statusText).join(" · ")}</span>
+                    </>
+                  );
+                  return stage.href ? (
+                    <Link className="attention-item" href={stage.href} key={stage.key}>
+                      {body}
+                      <ArrowRight size={14} className="button-arrow" />
+                    </Link>
+                  ) : (
+                    <div className="attention-item attention-item-static" key={stage.key}>{body}</div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          <section className="panel pipeline-section" aria-labelledby="pipeline-heading">
+            <div className="section-heading section-heading-compact">
+              <div>
+                <p className="eyebrow">PIPELINE FUNNEL</p>
+                <h2 id="pipeline-heading">What is happening</h2>
+              </div>
+              <span className="pipeline-updated">{pipeline ? "Live counts" : dashboard.loading ? "Loading" : "Unavailable"}</span>
+            </div>
+            {dashboard.pipeline.error && !pipeline ? (
+              <div className="inline-error" role="alert"><AlertTriangle size={15} />{dashboard.pipeline.error}</div>
+            ) : null}
+            <div className="pipeline-grid">
+              {(pipeline?.stages ?? []).map((stage) => {
+                const attention = stageAttention(stage).count;
+                const inFlight = countMatching(stage, IN_FLIGHT_PATTERN);
+                const card = (
+                  <>
+                    <div className="pipeline-card-top">
+                      <span className="card-label">{stage.label}</span>
+                      {attention > 0 ? <span className="stage-badge">{attention}</span> : null}
+                    </div>
+                    <strong className="stage-total">{stage.total}</strong>
+                    <span className="stage-detail">{inFlight > 0 ? `${inFlight} in progress` : "Nothing in progress"}</span>
+                  </>
+                );
+                return stage.href ? (
+                  <Link className="pipeline-card" href={stage.href} key={stage.key}>{card}</Link>
+                ) : (
+                  <article className="pipeline-card pipeline-card-static" key={stage.key}>{card}</article>
+                );
+              })}
+              {!pipeline && dashboard.loading ? (
+                <div className="pipeline-loading" aria-label="Loading pipeline"><span /><span /><span /></div>
+              ) : null}
+            </div>
           </section>
 
           <section className="panel provider-panel" aria-labelledby="provider-heading">
@@ -554,7 +642,7 @@ export default function Dashboard() {
             <span className="phase-tag">PHASE 6 <Sparkles size={13} /></span>
           </section>
 
-          <footer className="page-footer"><span>NEURO DOCUMENTARY AI</span><span>History · Geopolitics · World Affairs</span><span>Human-reviewed writing</span></footer>
+          <footer className="page-footer"><span>NEURO DOCUMENTARY AI</span><span>{footerNiche}</span><span>Human-reviewed writing</span></footer>
         </div>
       </main>
     </div>

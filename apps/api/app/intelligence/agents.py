@@ -223,19 +223,35 @@ class TrendDiscoveryAgent:
         *,
         max_queries: int,
     ) -> list[str]:
+        limit = max(1, max_queries)
         queries: list[str] = []
-        for topic in manual_topics:
-            clean = " ".join(topic.split())
-            if clean and clean.casefold() not in {query.casefold() for query in queries}:
+
+        def add(query: str) -> None:
+            if len(queries) >= limit:
+                return
+            clean = " ".join(query.split())
+            if clean and clean.casefold() not in {item.casefold() for item in queries}:
                 queries.append(clean[:240])
+
+        for topic in manual_topics:
+            add(topic)
+        evergreen: list[str] = []
+        hot: list[str] = []
         for category in categories:
             name = str(category.get("name", "")).strip()
             if not name:
                 continue
-            query = f"historical context documentary {name}"
-            if query.casefold() not in {item.casefold() for item in queries}:
-                queries.append(query[:240])
-        return queries[: max(1, max_queries)]
+            evergreen.append(f"historical context documentary {name}")
+            # The collector strips this marker and searches the provider's news
+            # topic with a 7-day recency window, so hot stories are not starved
+            # by evergreen phrasing when the query budget is small.
+            hot.append(f"{name} latest developments [news:7]")
+        for index in range(max(len(evergreen), len(hot))):
+            if index < len(evergreen):
+                add(evergreen[index])
+            if index < len(hot):
+                add(hot[index])
+        return queries[:limit]
 
     @staticmethod
     def deterministic_momentum(payload: TrendAnalysisInput) -> str:
@@ -543,7 +559,12 @@ class ContentStrategistAgent:
         "in the evidence fields. "
         "Never copy a competitor's distinctive title, identity, script or audiovisual assets. "
         "Provide original title concepts, a research plan and high-level "
-        "documentary development guidance only."
+        "documentary development guidance only. "
+        "Make every title earn attention: lead with a concrete curiosity gap a "
+        "viewer would act on in a crowded feed, and when trend_types include "
+        "trending_now or recent_context, state the reason to watch now inside "
+        "the storytelling promise. Prefer one sharp, specific angle over a "
+        "generic evergreen framing whenever recent signals support it."
     )
 
     def __init__(self, router: LLMRouter | None = None) -> None:

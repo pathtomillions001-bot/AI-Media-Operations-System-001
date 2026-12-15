@@ -37,13 +37,14 @@ class VisualDirectorAgent:
             for key, value in palette.items()
         ):
             raise ValueError("The visual palette must map names to six-digit hexadecimal colors.")
-        visual_concept = str(
-            preferences.get(
-                "visual_concept",
-                "A restrained atlas of evidence: warm archival paper, precise cartographic lines, "
-                "and measured cinematic depth.",
-            )
-        )[:1200]
+        niche_context = " ".join(str(preferences.get("niche_context", "")).split())[:600]
+        default_concept = (
+            "A restrained atlas of evidence: warm archival paper, precise cartographic lines, "
+            "and measured cinematic depth."
+        )
+        if niche_context:
+            default_concept = f"{default_concept} Calibrated for {niche_context}."
+        visual_concept = str(preferences.get("visual_concept", default_concept))[:1200]
         return {
             "title": title[:500],
             "subject": subject[:1000],
@@ -53,6 +54,7 @@ class VisualDirectorAgent:
                 "recognizable creator branding, characters, compositions, or sequences."
             ),
             "visual_concept": visual_concept,
+            "audience_context": niche_context,
             "palette": palette,
             "typography": {
                 "display": "DejaVu Sans",

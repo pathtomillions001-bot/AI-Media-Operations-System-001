@@ -30,6 +30,8 @@ class SearchRequest(BaseModel):
     max_results: int = Field(default=5, ge=1, le=20)
     published_after: datetime | None = None
     search_depth: Literal["basic", "advanced"] = "basic"
+    topic: Literal["general", "news"] | None = None
+    days: int | None = Field(default=None, ge=1, le=30)
 
 
 class SearchResult(BaseModel):

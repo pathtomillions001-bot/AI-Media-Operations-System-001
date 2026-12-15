@@ -74,6 +74,10 @@ class TavilySearchProvider:
             "include_raw_content": False,
             "include_images": False,
         }
+        if request.topic:
+            body["topic"] = request.topic
+        if request.days and request.topic == "news":
+            body["days"] = request.days
         results = await self._request(body)
         if self.cache:
             await self.cache.set(

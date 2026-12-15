@@ -174,3 +174,31 @@ async def test_cancelling_queued_discovery_cancels_durable_job(
     assert job is not None and job.status == "cancelled"
     worker = IntelligenceWorker(app.state.intelligence_service, worker_id="test-cancelled-worker")
     assert await worker.run_once() is False
+
+
+def test_plan_queries_alternates_evergreen_and_hot_news_queries() -> None:
+    from app.intelligence.agents import TrendDiscoveryAgent
+
+    queries = TrendDiscoveryAgent.plan_queries(
+        [{"name": "Geopolitics"}, {"name": "World Affairs"}, {"name": "Elections"}],
+        ["Manual topic"],
+        max_queries=6,
+    )
+    assert queries[0] == "Manual topic"
+    assert "historical context documentary Geopolitics" in queries
+    hot = [query for query in queries if query.endswith("[news:7]")]
+    assert hot, "hot-topic queries must not be starved by the query budget"
+    assert len(queries) == 6
+    assert len({query.casefold() for query in queries}) == len(queries)
+
+
+def test_split_news_marker_strips_and_clamps_recency_window() -> None:
+    from app.intelligence.workflow import _split_news_marker
+
+    assert _split_news_marker("Geopolitics latest developments [news:7]") == (
+        "Geopolitics latest developments",
+        7,
+    )
+    assert _split_news_marker("plain evergreen query") == ("plain evergreen query", None)
+    assert _split_news_marker("odd window [news:99]") == ("odd window", 30)
+    assert _split_news_marker("not a marker [news:x]") == ("not a marker [news:x]", None)

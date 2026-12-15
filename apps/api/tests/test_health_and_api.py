@@ -134,3 +134,32 @@ async def test_health_endpoints_expose_no_connection_details(client: AsyncClient
     assert response.json() == {"status": "ready"}
     assert "database" not in response.json()
     assert "redis" not in response.json()
+
+
+@pytest.mark.asyncio
+async def test_system_dashboard_returns_pipeline_funnel(
+    client: AsyncClient,
+    admin_headers: dict[str, str],
+) -> None:
+    response = await client.get("/api/v1/system/dashboard", headers=admin_headers)
+    assert response.status_code == 200
+    payload = response.json()
+    stage_keys = [stage["key"] for stage in payload["stages"]]
+    assert stage_keys == [
+        "proposals",
+        "research",
+        "scripts",
+        "visuals",
+        "audio",
+        "video",
+        "shorts",
+        "publishing",
+    ]
+    for stage in payload["stages"]:
+        assert stage["total"] == sum(stage["by_status"].values())
+        assert isinstance(stage["label"], str) and stage["label"]
+        assert stage["href"] is None or isinstance(stage["href"], str)
+    assert "niche" in payload
+    if payload["niche"] is not None:
+        assert isinstance(payload["niche"]["target_audience"], str)
+        assert isinstance(payload["niche"]["category_names"], list)
